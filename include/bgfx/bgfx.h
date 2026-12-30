@@ -3439,6 +3439,23 @@ namespace bgfx
 	///
 	ShaderHandle createShader(const Memory* _mem);
 
+	/// Specialization constant entry (constant_id / Metal function_constant index + 32-bit raw value).
+	struct SpecializationConstant
+	{
+		uint32_t id;
+		uint32_t value;
+	};
+
+	/// Create shader from memory buffer with optional pipeline specialization constants.
+	///
+	/// @param[in] _mem Shader binary.
+	/// @param[in] _constants Array of specialization constants (max 16).
+	/// @param[in] _numConstants Number of entries in `_constants`.
+	///
+	/// @returns Shader handle.
+	///
+	ShaderHandle createShader(const Memory* _mem, const SpecializationConstant* _constants, uint8_t _numConstants);
+
 	/// Returns the number of uniforms and uniform handles used inside a shader.
 	///
 	/// @param[in] _handle Shader handle.

@@ -1423,6 +1423,11 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			m_shaders.alloc(_handle.idx).create(_mem);
 		}
 
+		void createShader(ShaderHandle _handle, const Memory* _mem, const SpecializationConstant* _constants, uint8_t _numConstants) override
+		{
+			m_shaders.alloc(_handle.idx).create(_mem, _constants, _numConstants);
+		}
+
 		void destroyShader(ShaderHandle _handle) override
 		{
 			m_shaders[_handle.idx].destroy();
@@ -4703,13 +4708,21 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		bx::write(_writer, _str, (int32_t)bx::strLen(_str), bx::ErrorAssert{});
 	}
 
-	static MTL::Function* newFunction(MTL::Library* _lib, uint32_t _sampleMask)
+	static MTL::Function* newFunction(MTL::Library* _lib, uint32_t _sampleMask, const SpecializationConstant* _constants = NULL, uint8_t _numConstants = 0)
 	{
 		MTL::FunctionConstantValues* constantValues = MTL::FunctionConstantValues::alloc()->init();
 
 		if (UINT32_MAX != _sampleMask)
 		{
 			constantValues->setConstantValue(&_sampleMask, MTL::DataTypeUInt, NS::UInteger(0) );
+		}
+
+		if (NULL != _constants && _numConstants > 0)
+		{
+			for (uint8_t ii = 0; ii < _numConstants; ++ii)
+			{
+				constantValues->setConstantValue(&_constants[ii].value, MTL::DataTypeUInt, NS::UInteger(_constants[ii].id) );
+			}
 		}
 
 		NS::Error* error = NULL;
@@ -4732,8 +4745,16 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		return handle;
 	}
 
-	void ShaderMtl::create(const Memory* _mem)
+	void ShaderMtl::create(const Memory* _mem, const SpecializationConstant* _constants, uint8_t _numConstants)
 	{
+		m_numSpecConstants = 0;
+		bx::memSet(m_specConstants, 0, sizeof(m_specConstants) );
+		if (NULL != _constants && _numConstants > 0)
+		{
+			m_numSpecConstants = bx::min<uint8_t>(_numConstants, RendererContextI::kMaxSpecializationConstants);
+			bx::memCopy(m_specConstants, _constants, m_numSpecConstants * sizeof(SpecializationConstant) );
+		}
+
 		bx::MemoryReader reader(_mem->data, _mem->size);
 
 		bx::ErrorAssert err;
@@ -4850,6 +4871,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		}
 
 		if (NULL != function
+		&&  0 == m_numSpecConstants
 		&&  0 == function->functionConstantsDictionary()->count() )
 		{
 			m_lib      = lib;
@@ -4863,11 +4885,17 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 			m_request = BX_NEW_PTR(g_allocatorBlk, ShaderRequestMtl)
 			{
-				.m_lib      = lib,
-				.m_function = NULL,
-				.m_source   = source,
-				.m_compiled = false,
+				.m_lib              = lib,
+				.m_function         = NULL,
+				.m_source           = source,
+				.m_specConstants    = {},
+				.m_numSpecConstants = m_numSpecConstants,
+				.m_compiled         = false,
 			};
+			if (m_numSpecConstants > 0)
+			{
+				bx::memCopy(m_request->m_specConstants, m_specConstants, m_numSpecConstants * sizeof(SpecializationConstant) );
+			}
 			++s_renderMtl->m_numShaderRequests;
 		}
 		else
@@ -4884,6 +4912,11 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		murmur.add(hashIn);
 		murmur.add(hashOut);
 		murmur.add(code, shaderSize);
+		murmur.add(m_numSpecConstants);
+		if (m_numSpecConstants > 0)
+		{
+			murmur.add(m_specConstants, uint32_t(m_numSpecConstants * sizeof(SpecializationConstant) ) );
+		}
 		m_hash = murmur.end();
 	}
 
@@ -4902,7 +4935,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		}
 
 		m_function = NULL != m_lib
-			? newFunction(m_lib, UINT32_MAX)
+			? newFunction(m_lib, UINT32_MAX, m_specConstants, m_numSpecConstants)
 			: NULL
 			;
 		m_compiled = true;
@@ -4968,7 +5001,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 			return *found;
 		}
 
-		MTL::Function* function = newFunction(m_lib, _sampleMask);
+		MTL::Function* function = newFunction(m_lib, _sampleMask, m_specConstants, m_numSpecConstants);
 
 		if (NULL == function)
 		{

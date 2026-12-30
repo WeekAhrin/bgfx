@@ -12,6 +12,7 @@ This branch (`reflet`) is the dedicated `bgfx` fork maintained for the [Reflet](
 ## Public API Additions
 
 - `bgfx::DamageRect` and `bgfx::setSwapChainDamageRects(FrameBufferHandle, const DamageRect*, uint16_t)` — swap-chain partial-present damage rectangles in physical pixels (main or secondary swap chains).
+- `bgfx::SpecializationConstant` and `bgfx::createShader(const Memory*, const SpecializationConstant*, uint8_t)` — up to `16` pipeline specialization constants (Vulkan `VkSpecializationInfo` + Metal `MTL::FunctionConstantValues`, hashed into `m_hash`; other backends fall back cleanly to the unspecialized shader).
 - `bgfx::getTextureBindlessIndex(TextureHandle)` — returns the bindless descriptor index when `BGFX_CAPS_TEXTURE_BINDLESS` is supported, or `UINT32_MAX`.
 - `BGFX_STATE_LOCAL_READ_BARRIER` (`UINT64_C(0x0800000000000000)`) — emits a tile-local framebuffer/texture read barrier before draw (never part of the PSO hash).
 - `BGFX_TEXTURE_INPUT_ATTACHMENT` (`UINT64_C(0x0080000000000000)`) — opt-in flag enabling `VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT` on render targets (kept opt-in to preserve DCC compression on AMD RADV NAVI10).

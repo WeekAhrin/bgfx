@@ -702,14 +702,21 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_oldBindingModel(false)
 			, m_usesBindless(false)
 		{
+			bx::memSet(m_specMap, 0, sizeof(m_specMap) );
+			bx::memSet(m_specData, 0, sizeof(m_specData) );
+			bx::memSet(&m_specInfo, 0, sizeof(m_specInfo) );
 		}
 
-		void create(const Memory* _mem);
+		void create(const Memory* _mem, const SpecializationConstant* _constants = NULL, uint8_t _numConstants = 0);
 		void destroy();
 
 		VkShaderModule m_module;
 		UniformBuffer* m_constantBuffer;
 		UniformBuffer* m_pushConstantBuffer;
+
+		VkSpecializationMapEntry m_specMap[RendererContextI::kMaxSpecializationConstants];
+		uint32_t m_specData[RendererContextI::kMaxSpecializationConstants];
+		VkSpecializationInfo m_specInfo;
 
 		PredefinedUniform m_predefined[PredefinedUniform::Count];
 		uint16_t m_attrMask[Attrib::Count];

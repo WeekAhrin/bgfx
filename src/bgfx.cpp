@@ -4753,7 +4753,19 @@ namespace bgfx
 					const Memory* mem;
 					_cmdbuf.read(mem);
 
-					m_renderCtx->createShader(handle, mem);
+					uint8_t numSpec = 0;
+					_cmdbuf.read(numSpec);
+					if (numSpec > 0)
+					{
+						SpecializationConstant spec[RendererContextI::kMaxSpecializationConstants];
+						const uint8_t clamped = bx::min<uint8_t>(numSpec, RendererContextI::kMaxSpecializationConstants);
+						_cmdbuf.read(spec, uint32_t(numSpec * sizeof(SpecializationConstant) ) );
+						m_renderCtx->createShader(handle, mem, spec, clamped);
+					}
+					else
+					{
+						m_renderCtx->createShader(handle, mem);
+					}
 
 					release(mem);
 				}
@@ -6820,6 +6832,12 @@ namespace bgfx
 	{
 		BX_ASSERT(NULL != _mem, "_mem can't be NULL");
 		return s_ctx->createShader(_mem);
+	}
+
+	ShaderHandle createShader(const Memory* _mem, const SpecializationConstant* _constants, uint8_t _numConstants)
+	{
+		BX_ASSERT(NULL != _mem, "_mem can't be NULL");
+		return s_ctx->createShader(_mem, _constants, _numConstants);
 	}
 
 	uint16_t getShaderUniforms(ShaderHandle _handle, UniformHandle* _uniforms, uint16_t _max)

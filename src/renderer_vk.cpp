@@ -4164,6 +4164,11 @@ VK_IMPORT_DEVICE
 			m_shaders.alloc(_handle.idx).create(_mem);
 		}
 
+		void createShader(ShaderHandle _handle, const Memory* _mem, const SpecializationConstant* _constants, uint8_t _numConstants) override
+		{
+			m_shaders.alloc(_handle.idx).create(_mem, _constants, _numConstants);
+		}
+
 		void destroyShader(ShaderHandle _handle) override
 		{
 #if BGFX_CONFIG_VK_FAST_SUBMIT
@@ -6239,7 +6244,7 @@ VK_IMPORT_DEVICE
 					.stage               = VK_SHADER_STAGE_VERTEX_BIT,
 					.module              = program.m_vsh->m_module,
 					.pName               = "main",
-					.pSpecializationInfo = NULL,
+					.pSpecializationInfo = (0 < program.m_vsh->m_specInfo.mapEntryCount) ? &program.m_vsh->m_specInfo : NULL,
 				},
 				{
 					.sType               = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
@@ -6248,7 +6253,7 @@ VK_IMPORT_DEVICE
 					.stage               = VK_SHADER_STAGE_FRAGMENT_BIT,
 					.module              = program.m_fsh->m_module,
 					.pName               = "main",
-					.pSpecializationInfo = NULL,
+					.pSpecializationInfo = (0 < program.m_fsh->m_specInfo.mapEntryCount) ? &program.m_fsh->m_specInfo : NULL,
 				},
 			};
 
@@ -6870,7 +6875,7 @@ VK_IMPORT_DEVICE
 				cpci.stage.stage  = VK_SHADER_STAGE_COMPUTE_BIT;
 				cpci.stage.module = program.m_vsh->m_module;
 				cpci.stage.pName  = "main";
-				cpci.stage.pSpecializationInfo = NULL;
+				cpci.stage.pSpecializationInfo = (0 < program.m_vsh->m_specInfo.mapEntryCount) ? &program.m_vsh->m_specInfo : NULL;
 
 				cpci.layout             = program.m_pipelineLayout;
 				cpci.basePipelineHandle = VK_NULL_HANDLE;
@@ -6975,7 +6980,7 @@ VK_IMPORT_DEVICE
 			shaderStages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
 			shaderStages[0].module = program.m_vsh->m_module;
 			shaderStages[0].pName  = "main";
-			shaderStages[0].pSpecializationInfo = NULL;
+			shaderStages[0].pSpecializationInfo = (0 < program.m_vsh->m_specInfo.mapEntryCount) ? &program.m_vsh->m_specInfo : NULL;
 
 			if (NULL != program.m_fsh)
 			{
@@ -6985,7 +6990,7 @@ VK_IMPORT_DEVICE
 				shaderStages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
 				shaderStages[1].module = program.m_fsh->m_module;
 				shaderStages[1].pName  = "main";
-				shaderStages[1].pSpecializationInfo = NULL;
+				shaderStages[1].pSpecializationInfo = (0 < program.m_fsh->m_specInfo.mapEntryCount) ? &program.m_fsh->m_specInfo : NULL;
 			}
 
 			VkPipelineViewportStateCreateInfo viewportState;
@@ -11528,8 +11533,27 @@ VK_DESTROY
 		m_layoutHandle = _layoutHandle;
 	}
 
-	void ShaderVK::create(const Memory* _mem)
+	void ShaderVK::create(const Memory* _mem, const SpecializationConstant* _constants, uint8_t _numConstants)
 	{
+		bx::memSet(m_specMap, 0, sizeof(m_specMap) );
+		bx::memSet(m_specData, 0, sizeof(m_specData) );
+		bx::memSet(&m_specInfo, 0, sizeof(m_specInfo) );
+		if (NULL != _constants && _numConstants > 0)
+		{
+			const uint8_t count = bx::min<uint8_t>(_numConstants, RendererContextI::kMaxSpecializationConstants);
+			for (uint8_t ii = 0; ii < count; ++ii)
+			{
+				m_specMap[ii].constantID = _constants[ii].id;
+				m_specMap[ii].offset     = uint32_t(ii * sizeof(uint32_t) );
+				m_specMap[ii].size       = sizeof(uint32_t);
+				m_specData[ii]           = _constants[ii].value;
+			}
+			m_specInfo.mapEntryCount = count;
+			m_specInfo.pMapEntries   = m_specMap;
+			m_specInfo.dataSize      = size_t(count * sizeof(uint32_t) );
+			m_specInfo.pData         = m_specData;
+		}
+
 		bx::MemoryReader reader(_mem->data, _mem->size);
 
 		bx::ErrorAssert err;
@@ -11920,6 +11944,12 @@ VK_DESTROY
 		murmur.add(m_attrMask,  m_numAttrs);
 		murmur.add(m_attrRemap, m_numAttrs);
 		murmur.add(m_instanceLocation, sizeof(m_instanceLocation) );
+		murmur.add(m_specInfo.mapEntryCount);
+		if (m_specInfo.mapEntryCount > 0)
+		{
+			murmur.add(m_specMap, uint32_t(m_specInfo.mapEntryCount * sizeof(VkSpecializationMapEntry) ) );
+			murmur.add(m_specData, uint32_t(m_specInfo.mapEntryCount * sizeof(uint32_t) ) );
+		}
 		m_hash = murmur.end();
 
 		bx::read(&reader, m_size, &err);
@@ -12018,6 +12048,9 @@ VK_DESTROY
 
 		m_numPredefined = 0;
 		m_hash = 0;
+		bx::memSet(m_specMap, 0, sizeof(m_specMap) );
+		bx::memSet(m_specData, 0, sizeof(m_specData) );
+		bx::memSet(&m_specInfo, 0, sizeof(m_specInfo) );
 
 		if (VK_NULL_HANDLE != m_module)
 		{

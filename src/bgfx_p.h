@@ -6055,7 +6055,14 @@ namespace bgfx
 			BX_UNUSED(_idx);
 			bx::atomicStore<int32_t>(&_staging->m_state, TransientStaging::None);
 		}
+		static constexpr uint8_t kMaxSpecializationConstants = 16;
+
 		virtual void createShader(ShaderHandle _handle, const Memory* _mem) = 0;
+		virtual void createShader(ShaderHandle _handle, const Memory* _mem, const SpecializationConstant* _constants, uint8_t _numConstants)
+		{
+			BX_UNUSED(_constants, _numConstants);
+			createShader(_handle, _mem);
+		}
 		virtual void destroyShader(ShaderHandle _handle) = 0;
 		virtual void createProgram(ProgramHandle _handle, ShaderHandle _vsh, ShaderHandle _fsh) = 0;
 		virtual void destroyProgram(ProgramHandle _handle) = 0;
@@ -7623,7 +7630,7 @@ namespace bgfx
 			m_submit->free(handle);
 		}
 
-		BGFX_API_FUNC(ShaderHandle createShader(const Memory* _mem) )
+		BGFX_API_FUNC(ShaderHandle createShader(const Memory* _mem, const SpecializationConstant* _constants = NULL, uint8_t _numConstants = 0) )
 		{
 			BGFX_MUTEX_SCOPE(m_resourceApiLock);
 
@@ -7812,9 +7819,19 @@ namespace bgfx
 				bx::memCopy(sr.m_uniforms, uniforms, size);
 			}
 
+			const uint8_t numSpec = (NULL != _constants && _numConstants > 0)
+				? bx::min<uint8_t>(_numConstants, RendererContextI::kMaxSpecializationConstants)
+				: 0
+				;
+
 			CommandBuffer& cmdbuf = getCommandBuffer(CommandBuffer::CreateShader);
 			cmdbuf.write(handle);
 			cmdbuf.write(_mem);
+			cmdbuf.write(numSpec);
+			if (numSpec > 0)
+			{
+				cmdbuf.write(_constants, uint32_t(numSpec * sizeof(SpecializationConstant) ) );
+			}
 
 			setDebugNameForHandle(handle);
 

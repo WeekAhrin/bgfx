@@ -366,6 +366,8 @@ namespace bgfx { namespace mtl
 		MTL::Library*  m_lib;
 		MTL::Function* m_function;
 		NS::String*    m_source;
+		SpecializationConstant m_specConstants[RendererContextI::kMaxSpecializationConstants];
+		uint8_t        m_numSpecConstants;
 		bool           m_compiled;
 	};
 
@@ -376,10 +378,12 @@ namespace bgfx { namespace mtl
 			, m_function(NULL)
 			, m_request(NULL)
 			, m_label(NULL)
+			, m_numSpecConstants(0)
 		{
+			bx::memSet(m_specConstants, 0, sizeof(m_specConstants) );
 		}
 
-		void create(const Memory* _mem);
+		void create(const Memory* _mem, const SpecializationConstant* _constants = NULL, uint8_t _numConstants = 0);
 		void resolve() const;
 		void setLabel(const char* _name);
 
@@ -416,6 +420,8 @@ namespace bgfx { namespace mtl
 		uint32_t m_magic;
 		uint32_t m_hash;
 		uint16_t m_numThreads[3];
+		SpecializationConstant m_specConstants[RendererContextI::kMaxSpecializationConstants];
+		uint8_t m_numSpecConstants;
 	};
 
 	struct PipelineStateMtl;
