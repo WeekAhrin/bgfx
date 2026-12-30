@@ -53,7 +53,7 @@ All `BGFX_CONFIG_REFLET_*` macros default to `0`:
 - **`kUniformBindlessBit` (`0x40`):** Aliases `kUniformReadOnlyBit` for Set 1 bindless texture samplers (`OpTypeRuntimeArray`, `FixBindlessAndNonUniformTraverser` in `shaderc_spirv.cpp`).
 - **`kUniformPushConstantBit` (`0x80`):** Aliases `kUniformCompareBit` for non-sampler `[[vk::push_constant]]` uniform blocks (`<= 128 B`).
 - **SPIR-V (`shaderc_spirv.cpp`):** Empty `cbuffer UniformBlock {}` elision, native `ivec4`/`uvec4`/`bvec4`, orphaned Set-0 `separate_samplers` retention after `spirv-opt`, and `VK_EXT_descriptor_indexing` fixups.
-- **GLSL (`shaderc_glsl.cpp`) & Metal (`shaderc_metal.cpp`):** Preserves `GL_{EXT,ARM}_shader_framebuffer_fetch` + `subpass_inputs`; supports ESSL 300+ native framebuffer fetch (`bgfx_LastFragColor` → `#extension GL_EXT_shader_framebuffer_fetch : require` + `inout` color output); enables `use_framebuffer_fetch_subpasses = true` on Metal; supports `flat uint/int/uvec*/ivec*` varyings (`shaderc.cpp`).
+- **GLSL (`shaderc_glsl.cpp`) & Metal (`shaderc_metal.cpp`):** Preserves `GL_{EXT,ARM}_shader_framebuffer_fetch` + `subpass_inputs`; supports ESSL 300+ native framebuffer fetch (`bgfx_LastFragColor` lowered via opaque `bgfx_LastFragColor_in` so full `spvtools::Optimizer` performance passes always run, then rewritten to `#extension GL_EXT_shader_framebuffer_fetch : require` + `inout` color output with zero phantom uniforms); enables `use_framebuffer_fetch_subpasses = true` on Metal; supports `flat uint/int/uvec*/ivec*` varyings (`shaderc.cpp`).
 
 ## Verification
 

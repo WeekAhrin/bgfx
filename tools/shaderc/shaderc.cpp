@@ -2608,7 +2608,8 @@ namespace bgfx
 							{
 								code.addPrintf(
 									  "// @reflet-gl-fbfetch\n"
-									  "#define bgfx_LastFragColor bgfx_FragColor\n"
+									  "uniform vec4 bgfx_LastFragColor_in;\n"
+									  "#define bgfx_LastFragColor bgfx_LastFragColor_in\n"
 									);
 							}
 							if (!typedFragData

@@ -215,25 +215,22 @@ namespace bgfx { namespace glsl
 
 			const bool usesRefletFbFetch = es && !bx::strFind(_code, "@reflet-gl-fbfetch").isEmpty();
 
-			if (!usesRefletFbFetch)
-			{
-				spvtools::Optimizer opt(SPV_ENV_OPENGL_4_5);
+			spvtools::Optimizer opt(SPV_ENV_OPENGL_4_5);
 
-				opt.SetMessageConsumer(
-					[_messageWriter, &messageErr](spv_message_level_t, const char*, const spv_position_t&, const char* _message)
-					{
-						bx::write(_messageWriter, &messageErr, "%s\n", _message);
-					});
-
-				opt.RegisterPerformancePasses();
-
+			opt.SetMessageConsumer(
+				[_messageWriter, &messageErr](spv_message_level_t, const char*, const spv_position_t&, const char* _message)
 				{
-					std::vector<uint32_t> optimized;
+					bx::write(_messageWriter, &messageErr, "%s\n", _message);
+				});
 
-					if (opt.Run(spirv.getPtr(), spirv.getCount(), &optimized) )
-					{
-						spirv.set(bx::ArrayViewT<uint32_t>(optimized.data(), uint32_t(optimized.size() ) ) );
-					}
+			opt.RegisterPerformancePasses();
+
+			{
+				std::vector<uint32_t> optimized;
+
+				if (opt.Run(spirv.getPtr(), spirv.getCount(), &optimized) )
+				{
+					spirv.set(bx::ArrayViewT<uint32_t>(optimized.data(), uint32_t(optimized.size() ) ) );
 				}
 			}
 
@@ -343,24 +340,47 @@ namespace bgfx { namespace glsl
 				{
 					finalSource.add("#extension GL_EXT_shader_framebuffer_fetch : require\n");
 				}
+				const bx::StringView kPlaceholder("bgfx_LastFragColor_in");
+				const bx::StringView kTarget("bgfx_FragColor");
 				bx::LineReader outReader(source);
 				while (!outReader.isDone() )
 				{
 					const bx::StringView line = outReader.next();
+					if (!bx::strFind(line, "uniform ").isEmpty()
+					&&  !bx::strFind(line, "bgfx_LastFragColor_in;").isEmpty() )
+					{
+						continue;
+					}
 					const bx::StringView outPos = bx::strFind(line, "out ");
 					const bx::StringView fragPos = bx::strFind(line, "bgfx_FragColor;");
+					bx::StringView curLine = line;
+					bx::StringBuilder lineBuf;
 					if (!outPos.isEmpty() && !fragPos.isEmpty() && outPos.getPtr() < fragPos.getPtr() )
 					{
-						rewrittenFbFetch.add(bx::StringView(line.getPtr(), outPos.getPtr()) );
-						rewrittenFbFetch.add("inout ");
-						rewrittenFbFetch.add(bx::StringView(outPos.getPtr() + 4, line.getTerm()) );
-						rewrittenFbFetch.add("\n");
+						lineBuf.add(bx::StringView(line.getPtr(), outPos.getPtr()) );
+						lineBuf.add("inout ");
+						lineBuf.add(bx::StringView(outPos.getPtr() + 4, line.getTerm()) );
+						curLine = lineBuf.getView();
+					}
+					bx::StringView hit = bx::strFind(curLine, kPlaceholder);
+					if (hit.isEmpty() )
+					{
+						rewrittenFbFetch.add(curLine);
 					}
 					else
 					{
-						rewrittenFbFetch.add(line);
-						rewrittenFbFetch.add("\n");
+						const char* p = curLine.getPtr();
+						const char* end = curLine.getTerm();
+						while (!hit.isEmpty() )
+						{
+							rewrittenFbFetch.add(bx::StringView(p, hit.getPtr()) );
+							rewrittenFbFetch.add(kTarget);
+							p = hit.getPtr() + kPlaceholder.getLength();
+							hit = bx::strFind(bx::StringView(p, end), kPlaceholder);
+						}
+						rewrittenFbFetch.add(bx::StringView(p, end) );
 					}
+					rewrittenFbFetch.add("\n");
 				}
 				source = rewrittenFbFetch.getView();
 			}
@@ -411,7 +431,8 @@ namespace bgfx { namespace glsl
 				un.name = bx::String(toStringView(compiler.get_name(resource.id) ) );
 				un.type = getUniformType(type);
 
-				if (0 == bx::strCmp(un.name.getCPtr(), "bgfx_ndc") )
+				if (0 == bx::strCmp(un.name.getCPtr(), "bgfx_ndc")
+				||  (usesRefletFbFetch && 0 == bx::strCmp(un.name.getCPtr(), "bgfx_LastFragColor_in")) )
 				{
 					continue;
 				}
