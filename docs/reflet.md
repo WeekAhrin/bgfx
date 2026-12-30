@@ -34,6 +34,7 @@ All `BGFX_CONFIG_REFLET_*` macros default to `0`:
 | `BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD` | ReBAR/UMA zero-copy host-visible buffer upload path. |
 | `BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE` | `VK_EXT_extended_dynamic_state` pipeline state reduction. |
 | `BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER` | Opt-in async transfer queue with 4-slot command pool/buffer ring (`kMaxAsyncTransferSlots = 4`). |
+| `BGFX_CONFIG_REFLET_MTL_SET_BYTES` | Uses Metal inline `setVertexBytes` / `setFragmentBytes` / compute `setBytes` for uniform blocks `<= 4096 B` (bypassing `m_uniformScratchBuffer`). |
 | `BGFX_CONFIG_REFLET_GL_FAST_SUBMIT` | OpenGL 4.6/GLES shadow state cache, FBO elision, DSA, 3-slot persistent coherent ring buffer, shadow uniform cache, parallel shader compile. |
 | `BGFX_CONFIG_VIDEO_{H264,H265,VP9,AV1}` | Per-codec hardware video decode gates (default to `BGFX_CONFIG_VIDEO`). |
 | `BGFX_CONFIG_MAX_VIEWS` | Made overridable (power of 2 in `[64, 4096]`, default `4096`). |
@@ -43,7 +44,7 @@ All `BGFX_CONFIG_REFLET_*` macros default to `0`:
 - **Core (`src/bgfx.cpp`, `src/bgfx_p.h`):** Monotonic sort fast path, fast bind deduplication, alias-aware `submitBlit()` barrier, optional static frame storage, and `dbgTextRender*` stripping when unused.
 - **Vulkan (`src/renderer_vk.{h,cpp}`):** Uniform scratch deduplication + `VK_KHR_push_descriptor`, `VkPushConstantRange` + `vkCmdPushConstants` support for `kUniformPushConstantBit` (`<= 128 B`), ReBAR/UMA upload, global `VkPipelineCache` disk persistence, `VK_EXT_extended_dynamic_state`, `VK_KHR_dynamic_rendering_local_read` (`SubpassLoad()`), `VK_KHR_timeline_semaphore`, `VK_KHR_incremental_present` + `VK_EXT_present_wait`, `VK_EXT_descriptor_indexing` bindless textures, and 4-slot async transfer ring.
 - **OpenGL / GLES (`src/renderer_gl.{h,cpp}`, `src/glcontext_egl.cpp`, `src/glimports.h`):** Shadow state cache and FBO elision, Direct State Access (`ARB_direct_state_access`), 3-slot persistent coherent mapped buffer ring (`ARB/EXT_buffer_storage` + `GLsync`), per-program shadow uniform cache, parallel shader compile, tightened `FrameBufferGL::discard`, `EGL_{KHR,EXT}_swap_buffers_with_damage`, and `GL_ARB_texture_barrier` / framebuffer fetch capability reporting.
-- **Metal & D3D12 (`src/renderer_mtl.cpp`, `src/renderer_d3d12.cpp`):** Parity hooks for Reflet capabilities and barrier paths.
+- **Metal & D3D12 (`src/renderer_mtl.cpp`, `src/renderer_d3d12.cpp`):** Parity hooks for Reflet capabilities and barrier paths, Metal PSO `BGFX_STATE_LOCAL_READ_BARRIER` masking, and opt-in `BGFX_CONFIG_REFLET_MTL_SET_BYTES` inline uniform submission (`<= 4096 B`).
 - **Hardware Video (`src/video*.{h,cpp}`):** Per-codec gates (`H264`, `H265`, `VP9`, `AV1`) across Vulkan Video, MediaCodec, VideoToolbox/Metal, D3D11, and D3D12.
 
 ## `shaderc` Extensions (`tools/shaderc/`)
