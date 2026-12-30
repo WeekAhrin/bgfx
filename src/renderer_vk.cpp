@@ -457,7 +457,7 @@ VK_IMPORT_DEVICE
 		{ "VK_EXT_debug_report",                                1, false, false, false,                                                         Layer::Count },
 		{ "VK_EXT_debug_utils",                                 1, false, false, BGFX_CONFIG_DEBUG_OBJECT_NAME || BGFX_CONFIG_DEBUG_ANNOTATION, Layer::Count },
 		{ "VK_EXT_descriptor_indexing",                         1, false, false, true,                                                          Layer::Count },
-		{ "VK_EXT_extended_dynamic_state",                      1, false, false, BX_ENABLED(BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE),      Layer::Count },
+		{ "VK_EXT_extended_dynamic_state",                      1, false, false, BX_ENABLED(BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE),      Layer::Count },
 		{ "VK_EXT_line_rasterization",                          1, false, false, true,                                                          Layer::Count },
 		{ "VK_EXT_memory_budget",                               1, false, false, true,                                                          Layer::Count },
 		{ "VK_EXT_present_wait",                                1, false, false, true,                                                          Layer::Count },
@@ -1102,7 +1102,7 @@ VK_IMPORT_DEVICE
 		VkMemoryBarrier mb;
 		mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
 		mb.pNext = NULL;
-#if BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#if BGFX_CONFIG_VK_SYNC2_BARRIERS
 		VkAccessFlags srcAccess = 0;
 		if (0 != (_srcStages & VK_PIPELINE_STAGE_ALL_COMMANDS_BIT) )
 		{
@@ -1174,7 +1174,7 @@ VK_IMPORT_DEVICE
 #else
 		mb.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
 		mb.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
-#endif // BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#endif // BGFX_CONFIG_VK_SYNC2_BARRIERS
 
 		vkCmdPipelineBarrier(
 			  _commandBuffer
@@ -1569,13 +1569,13 @@ VK_IMPORT_DEVICE
 			, m_captureSize(0)
 			, m_variableRateShadingSupported(false)
 			, m_depthResolveSupported(false)
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			, m_useDynamicRendering(false)
 			, m_useDynamicRenderingLocalRead(false)
 			, m_useSync2(false)
 			, m_activeLocalReadPass(false)
 			, m_activeColorAttachmentCount(0)
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			, m_lowLatencySupported(false)
 			, m_usePushDescriptor(false)
 			, m_maxPushDescriptors(0)
@@ -1591,15 +1591,15 @@ VK_IMPORT_DEVICE
 			, m_bindlessDummyMem()
 			, m_bindlessDummyView(VK_NULL_HANDLE)
 			, m_pipelineCacheHash(0)
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 			, m_rebarMemoryTypeIndex(-1)
 			, m_rebarCoherent(false)
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			, m_useExtendedDynamicState(false)
 			, m_edsValid(false)
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 			, m_transferQueueFamily(UINT32_MAX)
 			, m_transferQueue(VK_NULL_HANDLE)
 			, m_transferTimelineSemaphore(VK_NULL_HANDLE)
@@ -1607,7 +1607,7 @@ VK_IMPORT_DEVICE
 			, m_pendingTransferWaitValue(0)
 			, m_transferSlot(0)
 			, m_asyncTransferActive(false)
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 			, m_lastScratchBuffer(VK_NULL_HANDLE)
 			, m_lastVsScratchPtr(NULL)
 			, m_lastFsScratchPtr(NULL)
@@ -1618,13 +1618,13 @@ VK_IMPORT_DEVICE
 		{
 			bx::memSet(m_vsPushScratch, 0, sizeof(m_vsPushScratch) );
 			bx::memSet(m_fsPushScratch, 0, sizeof(m_fsPushScratch) );
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 			bx::memSet(m_transferCommandPools, 0, sizeof(m_transferCommandPools) );
 			bx::memSet(m_transferCommandBuffers, 0, sizeof(m_transferCommandBuffers) );
 			bx::memSet(m_transferSlotSignal, 0, sizeof(m_transferSlotSignal) );
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 			bx::memSet(m_numDescriptorPools, 0, sizeof(m_numDescriptorPools) );
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			setAllocatorHandle(m_retiredPersistentPools, g_allocatorHandle);
 			bx::memSet(m_persistentDescriptorPools, 0, sizeof(m_persistentDescriptorPools) );
 			m_numPersistentDescriptorPools = 0;
@@ -1632,7 +1632,7 @@ VK_IMPORT_DEVICE
 			m_resourceDestroyEpoch         = 1;
 			m_persistentDescEpoch          = 1;
 			resetBoundDescriptorSets();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			resetBoundBindlessDescriptorSets();
 		}
 
@@ -1676,9 +1676,9 @@ VK_IMPORT_DEVICE
 			VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures = {};
 			VkPhysicalDevicePresentWaitFeaturesKHR presentWaitFeatures = {};
 			VkPhysicalDeviceDescriptorIndexingFeatures descriptorIndexingFeatures = {};
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			VkPhysicalDeviceExtendedDynamicStateFeaturesEXT extendedDynamicStateFeatures = {};
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			VkPhysicalDevicePushDescriptorPropertiesKHR pushDescriptorProperties = {};
 			VkPhysicalDeviceDescriptorIndexingProperties descriptorIndexingProperties = {};
 			VkPhysicalDeviceVideoDecodeVP9FeaturesKHR videoDecodeVp9Features = {};
@@ -1704,7 +1704,7 @@ VK_IMPORT_DEVICE
 			m_globalQueueFamily = UINT32_MAX;
 			m_videoDecodeQueueFamily = UINT32_MAX;
 			m_videoDecodeQueue = VK_NULL_HANDLE;
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 			m_transferQueueFamily = UINT32_MAX;
 			m_transferQueue = VK_NULL_HANDLE;
 			bx::memSet(m_transferCommandPools, 0, sizeof(m_transferCommandPools) );
@@ -1715,7 +1715,7 @@ VK_IMPORT_DEVICE
 			m_pendingTransferWaitValue = 0;
 			m_transferSlot = 0;
 			m_asyncTransferActive = false;
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 			m_lowLatencySupported      = false;
 			m_lowLatencyMode           = getLatencyMode(_init.reset);
@@ -2318,7 +2318,7 @@ VK_IMPORT_INSTANCE
 						customBorderColorFeatures.pNext = NULL;
 					}
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 					const bool coreVk13 = true
 						&& VK_API_VERSION_1_3 <= m_instanceApiVersion
 						&& VK_API_VERSION_1_3 <= m_deviceProperties.apiVersion
@@ -2355,7 +2355,7 @@ VK_IMPORT_INSTANCE
 						synchronization2Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR;
 						synchronization2Features.pNext = NULL;
 					}
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 					if (s_extension[Extension::KHR_dynamic_rendering_local_read].m_supported)
 					{
@@ -2420,7 +2420,7 @@ VK_IMPORT_INSTANCE
 						}
 					}
 
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 					const bool edsIsVk13 = true
 						&& VK_API_VERSION_1_3 <= m_instanceApiVersion
 						&& VK_API_VERSION_1_3 <= m_deviceProperties.apiVersion
@@ -2437,7 +2437,7 @@ VK_IMPORT_INSTANCE
 						// Extended dynamic state 1 is mandatory core in Vulkan 1.3.
 						edsFeatureSupport = true;
 					}
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
 					nextFeatures = deviceFeatures2.pNext;
 
@@ -2500,13 +2500,13 @@ VK_IMPORT_INSTANCE
 						}
 					}
 
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 					if (s_extension[Extension::EXT_extended_dynamic_state].m_supported)
 					{
 						edsFeatureSupport = (VK_TRUE == extendedDynamicStateFeatures.extendedDynamicState);
 						s_extension[Extension::EXT_extended_dynamic_state].m_supported = edsFeatureSupport;
 					}
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 				}
 				else
 				{
@@ -2982,7 +2982,7 @@ VK_IMPORT_INSTANCE
 				}
 
 				vkGetPhysicalDeviceMemoryProperties(m_physicalDevice, &m_memoryProperties);
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 				m_rebarMemoryTypeIndex = selectMemoryType(
 					  UINT32_MAX
 					, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
@@ -3002,7 +3002,7 @@ VK_IMPORT_INSTANCE
 					m_rebarCoherent = false;
 				}
 				BX_TRACE("ReBAR/UMA memory type: %d (coherent: %d)", m_rebarMemoryTypeIndex, m_rebarCoherent);
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 				m_bindlessSupported = bindlessFeatureSupport && (m_bindlessCapacity > 0);
 				BX_TRACE("Bindless sampled images: %d (capacity: %u)", m_bindlessSupported, m_bindlessCapacity);
 			}
@@ -3052,7 +3052,7 @@ VK_IMPORT_INSTANCE
 						m_videoDecodeQueueFamily = ii;
 					}
 
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 					if (0 != (qfp.queueFlags & VK_QUEUE_TRANSFER_BIT)
 					&&  0 == (qfp.queueFlags & VK_QUEUE_GRAPHICS_BIT) )
 					{
@@ -3062,7 +3062,7 @@ VK_IMPORT_INSTANCE
 							m_transferQueueFamily = ii;
 						}
 					}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 				}
 
 				bx::freePtr(queueFamilyPropertices);
@@ -3144,7 +3144,7 @@ VK_IMPORT_INSTANCE
 					dcqi[numQueueCreateInfos].queueFamilyIndex = m_videoDecodeQueueFamily;
 					numQueueCreateInfos++;
 				}
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 				if (UINT32_MAX != m_transferQueueFamily
 				&&  m_transferQueueFamily != m_globalQueueFamily
 				&&  m_transferQueueFamily != m_videoDecodeQueueFamily)
@@ -3153,7 +3153,7 @@ VK_IMPORT_INSTANCE
 					dcqi[numQueueCreateInfos].queueFamilyIndex = m_transferQueueFamily;
 					numQueueCreateInfos++;
 				}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 				VkDeviceCreateInfo dci =
 				{
@@ -3201,13 +3201,13 @@ VK_IMPORT_DEVICE
 
 			vkGetDeviceQueue(m_device, m_globalQueueFamily, 0, &m_globalQueue);
 			vkGetDeviceQueue(m_device, m_videoDecodeQueueFamily, 0, &m_videoDecodeQueue);
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 			if (UINT32_MAX != m_transferQueueFamily
 			&&  NULL == m_externalDevice)
 			{
 				vkGetDeviceQueue(m_device, m_transferQueueFamily, 0, &m_transferQueue);
 			}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 			{
 				const bool isVk12 = true
@@ -3261,7 +3261,7 @@ VK_IMPORT_DEVICE
 					, m_bindlessSupported
 					);
 
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 				const bool edsVk13 = true
 					&& VK_API_VERSION_1_3 <= m_instanceApiVersion
 					&& VK_API_VERSION_1_3 <= m_deviceProperties.apiVersion
@@ -3288,9 +3288,9 @@ VK_IMPORT_DEVICE
 					;
 				m_edsValid = false;
 				BX_TRACE("Extended dynamic state: %d", m_useExtendedDynamicState);
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 				if (VK_NULL_HANDLE != m_transferQueue
 				&&  m_timelineSemaphoreSupported)
 				{
@@ -3358,7 +3358,7 @@ VK_IMPORT_DEVICE
 					}
 				}
 				BX_TRACE("Async transfer queue: %d (family: %u, slots: %u)", m_asyncTransferActive, m_transferQueueFamily, kMaxAsyncTransferSlots);
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 			}
 
 			m_depthResolveSupported = true
@@ -3372,7 +3372,7 @@ VK_IMPORT_DEVICE
 				&& NULL != vkCmdSetFragmentShadingRateKHR
 				;
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			{
 				const bool isVk13 = true
 					&& VK_API_VERSION_1_3 <= m_instanceApiVersion
@@ -3423,7 +3423,7 @@ VK_IMPORT_DEVICE
 					, m_useSync2
 					);
 			}
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 			m_lowLatencySupported = true
 				&& s_extension[Extension::NV_low_latency2].m_supported
@@ -3772,9 +3772,9 @@ VK_IMPORT_DEVICE
 						vkDestroy(m_descriptorPool[ii][jj]);
 					}
 				}
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 				destroyAllPersistentDescriptorPools();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 				vkDestroy(m_pipelineCache);
 				[[fallthrough]];
 
@@ -3787,7 +3787,7 @@ VK_IMPORT_DEVICE
 				[[fallthrough]];
 
 			case ErrorState::DeviceCreated:
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 				waitAsyncTransferHost();
 				vkDestroy(m_transferTimelineSemaphore);
 				for (uint32_t ii = 0; ii < kMaxAsyncTransferSlots; ++ii)
@@ -3795,7 +3795,7 @@ VK_IMPORT_DEVICE
 					m_transferCommandBuffers[ii] = VK_NULL_HANDLE;
 					vkDestroy(m_transferCommandPools[ii]);
 				}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 				destroyBindlessTable();
 				vkDestroy(m_lowLatencySemaphore);
 				vkDestroyDevice(m_device, m_allocatorCb);
@@ -3911,7 +3911,7 @@ VK_IMPORT_DEVICE
 			vkDestroy(m_pipelineCache);
 			vkDestroy(m_lowLatencySemaphore);
 			destroyBindlessTable();
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 			waitAsyncTransferHost();
 			vkDestroy(m_transferTimelineSemaphore);
 			for (uint32_t ii = 0; ii < kMaxAsyncTransferSlots; ++ii)
@@ -3919,7 +3919,7 @@ VK_IMPORT_DEVICE
 				m_transferCommandBuffers[ii] = VK_NULL_HANDLE;
 				vkDestroy(m_transferCommandPools[ii]);
 			}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 			for (uint32_t ii = 0; ii < m_maxFrameLatency; ++ii)
 			{
@@ -3928,9 +3928,9 @@ VK_IMPORT_DEVICE
 					vkDestroy(m_descriptorPool[ii][jj]);
 				}
 			}
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			destroyAllPersistentDescriptorPools();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 			if (NULL != m_externalDevice)
 			{
@@ -4018,9 +4018,9 @@ VK_IMPORT_DEVICE
 
 		void destroyIndexBuffer(IndexBufferHandle _handle) override
 		{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			m_indexBuffers[_handle.idx].destroy();
 			m_indexBuffers.release(_handle.idx);
 		}
@@ -4043,9 +4043,9 @@ VK_IMPORT_DEVICE
 
 		void destroyVertexBuffer(VertexBufferHandle _handle) override
 		{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			m_vertexBuffers[_handle.idx].destroy();
 			m_vertexBuffers.release(_handle.idx);
 		}
@@ -4062,9 +4062,9 @@ VK_IMPORT_DEVICE
 
 		void destroyDynamicIndexBuffer(IndexBufferHandle _handle) override
 		{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			m_indexBuffers[_handle.idx].destroy();
 			m_indexBuffers.release(_handle.idx);
 		}
@@ -4082,9 +4082,9 @@ VK_IMPORT_DEVICE
 
 		void destroyDynamicVertexBuffer(VertexBufferHandle _handle) override
 		{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			m_vertexBuffers[_handle.idx].destroy();
 			m_vertexBuffers.release(_handle.idx);
 		}
@@ -4166,9 +4166,9 @@ VK_IMPORT_DEVICE
 
 		void destroyShader(ShaderHandle _handle) override
 		{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			m_shaders[_handle.idx].destroy();
 			m_shaders.release(_handle.idx);
 		}
@@ -4180,9 +4180,9 @@ VK_IMPORT_DEVICE
 
 		void destroyProgram(ProgramHandle _handle) override
 		{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			m_program[_handle.idx].destroy();
 			m_program.release(_handle.idx);
 		}
@@ -4229,9 +4229,9 @@ VK_IMPORT_DEVICE
 				, texture3d ? _layer : 0
 				);
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			m_cmd.m_needsFullEndBarrier = true;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			kick(true);
 
 			texture.m_readback.readback(stagingMemory, _data, texture.m_aspectFlags, _mip);
@@ -4270,9 +4270,9 @@ VK_IMPORT_DEVICE
 			region.size      = _size;
 			vkCmdCopyBuffer(m_commandBuffer, buffer.m_buffer, stagingBuffer, 1, &region);
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			m_cmd.m_needsFullEndBarrier = true;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			kick(true);
 
 			void* dst = NULL;
@@ -4323,9 +4323,9 @@ VK_IMPORT_DEVICE
 
 		void destroyTexture(TextureHandle _handle) override
 		{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			if (VK_NULL_HANDLE != m_bindlessSet && _handle.idx < m_bindlessCapacity)
 			{
 				unregisterBindlessTexture(_handle.idx);
@@ -4784,13 +4784,13 @@ VK_IMPORT_DEVICE
 				, 0
 				);
 			vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pso);
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			if (m_useExtendedDynamicState)
 			{
 				resetExtendedDynamicState();
 				applyExtendedDynamicState(m_commandBuffer, state, packStencil(BGFX_STENCIL_NONE, BGFX_STENCIL_NONE) );
 			}
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
 			ProgramVK& program = m_program[_blitter.m_program.idx];
 			float proj[16];
@@ -4833,7 +4833,7 @@ VK_IMPORT_DEVICE
 			{
 				const VkDescriptorSet descriptorSet = getDescriptorSet(program, bind, sbo.buffer, NULL);
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 				bindDescriptorSets(
 					  m_commandBuffer
 					, VK_PIPELINE_BIND_POINT_GRAPHICS
@@ -4853,7 +4853,7 @@ VK_IMPORT_DEVICE
 					, 1
 					, sbo.offsets
 					);
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			}
 
 			const VertexBufferVK& vb  = m_vertexBuffers[_blitter.m_vb->handle.idx];
@@ -4881,7 +4881,7 @@ VK_IMPORT_DEVICE
 				m_indexBuffers[_blitter.m_ib->handle.idx].update(m_commandBuffer, 0, _numIndices*2, _blitter.m_ib->data, true);
 				m_vertexBuffers[_blitter.m_vb->handle.idx].update(m_commandBuffer, 0, numVertices*_blitter.m_layout.m_stride, _blitter.m_vb->data, true);
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				if (m_useDynamicRendering)
 				{
 					const Rect fullArea(
@@ -4896,7 +4896,7 @@ VK_IMPORT_DEVICE
 					vkCmdEndRendering(m_commandBuffer);
 				}
 				else
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				{
 					VkRenderPassBeginInfo rpbi;
 					rpbi.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -6179,12 +6179,12 @@ VK_IMPORT_DEVICE
 
 			VkImageView view;
 			VK_CHECK(texture.createView(firstLayer, numLayers, firstMip, numMips, _type, aspectMask, false, &view, format, _msaa) );
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			if (m_imageViewCache.getCount() >= 1024)
 			{
 				bumpResourceDestroyEpoch();
 			}
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			m_imageViewCache.add(hashKey, view, _handle.idx);
 
 			return view;
@@ -6195,7 +6195,7 @@ VK_IMPORT_DEVICE
 			const ProgramVK& program = m_program[g_depthResolve->m_program[DepthResolve::Texture2DArray].idx];
 
 			uint32_t renderPassHashKey = 0;
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			const VkFormat depthFormat   = 0 != (_aspect & VK_IMAGE_ASPECT_DEPTH_BIT)   ? _format : VK_FORMAT_UNDEFINED;
 			const VkFormat stencilFormat = 0 != (_aspect & VK_IMAGE_ASPECT_STENCIL_BIT) ? _format : VK_FORMAT_UNDEFINED;
 			if (m_useDynamicRendering)
@@ -6210,7 +6210,7 @@ VK_IMPORT_DEVICE
 				renderPassHashKey = rpHash.end();
 			}
 			else
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			{
 				const bool resolve = false;
 				VK_CHECK(getRenderPass(1, &_format, &_aspect, &resolve, VK_SAMPLE_COUNT_1_BIT, BGFX_CLEAR_NONE, 0, _renderPass, &renderPassHashKey) );
@@ -6341,7 +6341,7 @@ VK_IMPORT_DEVICE
 				.pDynamicStates    = dynamicStates,
 			};
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			const VkPipelineRenderingCreateInfoKHR renderingCreateInfo =
 			{
 				.sType                   = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR,
@@ -6352,16 +6352,16 @@ VK_IMPORT_DEVICE
 				.depthAttachmentFormat   = depthFormat,
 				.stencilAttachmentFormat = stencilFormat,
 			};
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 			const VkGraphicsPipelineCreateInfo graphicsPipeline =
 			{
 				.sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				.pNext               = m_useDynamicRendering ? (const void*)&renderingCreateInfo : NULL,
 #else
 				.pNext               = NULL,
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				.flags               = 0,
 				.stageCount          = BX_COUNTOF(shaderStages),
 				.pStages             = shaderStages,
@@ -6375,11 +6375,11 @@ VK_IMPORT_DEVICE
 				.pColorBlendState    = &colorBlendState,
 				.pDynamicState       = &dynamicState,
 				.layout              = program.m_pipelineLayout,
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				.renderPass          = m_useDynamicRendering ? ::VkRenderPass(VK_NULL_HANDLE) : *_renderPass,
 #else
 				.renderPass          = *_renderPass,
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				.subpass             = 0,
 				.basePipelineHandle  = VK_NULL_HANDLE,
 				.basePipelineIndex   = 0,
@@ -6490,7 +6490,7 @@ VK_IMPORT_DEVICE
 
 				vkUpdateDescriptorSets(m_device, 1, &wds, 0, NULL);
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				if (m_useDynamicRendering)
 				{
 					const bool hasDepth   = 0 != (_texture.m_aspectFlags & VK_IMAGE_ASPECT_DEPTH_BIT);
@@ -6524,16 +6524,16 @@ VK_IMPORT_DEVICE
 					vkCmdBindPipeline(_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 					vkCmdSetViewport(_commandBuffer, 0, 1, &vp);
 					vkCmdSetScissor(_commandBuffer, 0, 1, &rc);
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 					bindDescriptorSets(_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, program.m_pipelineLayout, descriptorSet, 0, NULL);
 #else
 					vkCmdBindDescriptorSets(_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, program.m_pipelineLayout, 0, 1, &descriptorSet, 0, NULL);
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 					vkCmdDraw(_commandBuffer, 3, 1, 0, 0);
 					vkCmdEndRendering(_commandBuffer);
 				}
 				else
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				{
 					const VkFramebufferCreateInfo fci =
 					{
@@ -6566,19 +6566,19 @@ VK_IMPORT_DEVICE
 					vkCmdBindPipeline(_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 					vkCmdSetViewport(_commandBuffer, 0, 1, &vp);
 					vkCmdSetScissor(_commandBuffer, 0, 1, &rc);
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 					bindDescriptorSets(_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, program.m_pipelineLayout, descriptorSet, 0, NULL);
 #else
 					vkCmdBindDescriptorSets(_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, program.m_pipelineLayout, 0, 1, &descriptorSet, 0, NULL);
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 					vkCmdDraw(_commandBuffer, 3, 1, 0, 0);
 					vkCmdEndRenderPass(_commandBuffer);
 
 					release(framebuffer);
 				}
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 				resetExtendedDynamicState();
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
 				release(views[0]);
 				release(views[1]);
@@ -6663,23 +6663,23 @@ VK_IMPORT_DEVICE
 				;
 
 			_stencil &= kStencilNoRefAndRwMask;
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			if (m_useExtendedDynamicState)
 			{
 				_state &= ~kEdsDynamicStateMask;
 				_stencil = 0;
 			}
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
 			const FrameBufferVK& frameBuffer = getFrameBuffer(m_fbh);
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			const uint32_t rpHash = m_useDynamicRendering
 				? getFrameBufferRenderingHash(frameBuffer)
 				: frameBuffer.m_renderPassHashKey
 				;
 #else
 			const uint32_t rpHash = frameBuffer.m_renderPassHashKey;
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 			PipelineMru key
 			{
@@ -6946,7 +6946,7 @@ VK_IMPORT_DEVICE
 			{
 				dynamicStates[dynamicStateCount++] = VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR;
 			}
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			if (m_useExtendedDynamicState)
 			{
 				dynamicStates[dynamicStateCount++] = VK_DYNAMIC_STATE_CULL_MODE;
@@ -6958,7 +6958,7 @@ VK_IMPORT_DEVICE
 				dynamicStates[dynamicStateCount++] = VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE;
 				dynamicStates[dynamicStateCount++] = VK_DYNAMIC_STATE_STENCIL_OP;
 			}
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			BX_ASSERT(dynamicStateCount <= BX_COUNTOF(dynamicStates), "Dynamic state array overflow.");
 
 			VkPipelineDynamicStateCreateInfo dynamicState;
@@ -7030,7 +7030,7 @@ VK_IMPORT_DEVICE
 			graphicsPipeline.basePipelineHandle = VK_NULL_HANDLE;
 			graphicsPipeline.basePipelineIndex  = 0;
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			VkFormat colorFormats[BGFX_CONFIG_MAX_FRAME_BUFFER_ATTACHMENTS];
 			VkPipelineRenderingCreateInfoKHR renderingCreateInfo;
 			if (m_useDynamicRendering)
@@ -7052,7 +7052,7 @@ VK_IMPORT_DEVICE
 				graphicsPipeline.renderPass = VK_NULL_HANDLE;
 				graphicsPipeline.subpass    = 0;
 			}
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 			const VkPipelineCacheCreateInfo pcci =
 			{
@@ -7165,11 +7165,11 @@ VK_IMPORT_DEVICE
 				const FrameBufferVK& frameBuffer = getFrameBuffer(m_fbh);
 
 				if (0 == draw.m_streamMask
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				||  (!m_useDynamicRendering && VK_NULL_HANDLE == frameBuffer.m_renderPass)
 #else
 				||  VK_NULL_HANDLE == frameBuffer.m_renderPass
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 				|| (!frameBuffer.isSwapChain() && !frameBuffer.isRenderable() ) )
 				{
 					continue;
@@ -7262,7 +7262,7 @@ VK_IMPORT_DEVICE
 			m_descriptorPoolIdx = 0;
 			m_descriptorSetMap.clear();
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			// Frame fence for _frame has signaled (and queue is FIFO), so any persistent
 			// descriptor pools retired during _frame or earlier are now safe to reset & recycle.
 			for (uint32_t ii = 0, num = m_retiredPersistentPools[_frame].getCount(); ii < num; ++ii)
@@ -7272,10 +7272,10 @@ VK_IMPORT_DEVICE
 				m_recycledPersistentPools.add(pool);
 			}
 			m_retiredPersistentPools[_frame].clear();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 		}
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		void bumpResourceDestroyEpoch()
 		{
 			++m_resourceDestroyEpoch;
@@ -7666,7 +7666,7 @@ VK_IMPORT_DEVICE
 			m_boundDescOffsets[bp][0] = _numOffsets > 0 ? _offsets[0] : 0;
 			m_boundDescOffsets[bp][1] = _numOffsets > 1 ? _offsets[1] : 0;
 		}
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 		void resetBoundBindlessDescriptorSets()
 		{
@@ -7734,11 +7734,11 @@ VK_IMPORT_DEVICE
 			VkDescriptorPoolCreateInfo dpci;
 			dpci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
 			dpci.pNext = NULL;
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			dpci.flags = 0;
 #else
 			dpci.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			dpci.maxSets       = kDescriptorPoolChunkSize;
 			dpci.poolSizeCount = BX_COUNTOF(dps);
 			dpci.pPoolSizes    = dps;
@@ -7790,10 +7790,10 @@ VK_IMPORT_DEVICE
 		{
 			VkDescriptorSet descriptorSet = allocDescriptorSet(_program.m_descriptorSetLayout);
 			writeDescriptorSet(descriptorSet, _program, _renderBind, _uniformBuffer, _palette);
-#if !BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if !BGFX_CONFIG_VK_FAST_SUBMIT
 			VkDescriptorSet temp = descriptorSet;
 			release(temp);
-#endif // !BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // !BGFX_CONFIG_VK_FAST_SUBMIT
 			return descriptorSet;
 		}
 
@@ -8357,9 +8357,9 @@ VK_IMPORT_DEVICE
 				readback.copyImageToBuffer(m_commandBuffer, _buffer, layout, VK_IMAGE_ASPECT_COLOR_BIT);
 
 				// stall for commandbuffer to finish
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 				m_cmd.m_needsFullEndBarrier = true;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 				kick(true);
 
 				uint8_t* src;
@@ -8446,7 +8446,9 @@ VK_IMPORT_DEVICE
 
 		void pushShaderConstants(const ProgramVK& _program)
 		{
+			const uint16_t vsOff  = _program.m_vsh->m_pushConstantOffset;
 			const uint16_t vsSize = _program.m_vsh->m_pushConstantSize;
+			const uint16_t fsOff  = NULL != _program.m_fsh ? _program.m_fsh->m_pushConstantOffset : 0;
 			const uint16_t fsSize = NULL != _program.m_fsh ? _program.m_fsh->m_pushConstantSize : 0;
 			if (0 == vsSize && 0 == fsSize)
 			{
@@ -8455,15 +8457,40 @@ VK_IMPORT_DEVICE
 
 			if (0 < vsSize && 0 < fsSize)
 			{
-				const uint16_t size = bx::max(vsSize, fsSize);
-				vkCmdPushConstants(
-					  m_commandBuffer
-					, _program.m_pipelineLayout
-					, _program.m_pushConstantStage
-					, 0
-					, size
-					, vsSize >= fsSize ? m_vsPushScratch : m_fsPushScratch
-					);
+				const bool disjoint = (vsOff + vsSize <= fsOff) || (fsOff + fsSize <= vsOff);
+				if (disjoint)
+				{
+					vkCmdPushConstants(
+						  m_commandBuffer
+						, _program.m_pipelineLayout
+						, _program.m_vsh->m_pushConstantStage
+						, vsOff
+						, vsSize
+						, &m_vsPushScratch[vsOff]
+						);
+					vkCmdPushConstants(
+						  m_commandBuffer
+						, _program.m_pipelineLayout
+						, _program.m_fsh->m_pushConstantStage
+						, fsOff
+						, fsSize
+						, &m_fsPushScratch[fsOff]
+						);
+				}
+				else
+				{
+					const uint16_t off = bx::min(vsOff, fsOff);
+					const uint16_t end = bx::max<uint16_t>(uint16_t(vsOff + vsSize), uint16_t(fsOff + fsSize) );
+					const uint16_t size = uint16_t(end - off);
+					vkCmdPushConstants(
+						  m_commandBuffer
+						, _program.m_pipelineLayout
+						, _program.m_pushConstantStage
+						, off
+						, size
+						, vsSize >= fsSize ? &m_vsPushScratch[off] : &m_fsPushScratch[off]
+						);
+				}
 			}
 			else if (0 < vsSize)
 			{
@@ -8471,9 +8498,9 @@ VK_IMPORT_DEVICE
 					  m_commandBuffer
 					, _program.m_pipelineLayout
 					, _program.m_vsh->m_pushConstantStage
-					, 0
+					, vsOff
 					, vsSize
-					, m_vsPushScratch
+					, &m_vsPushScratch[vsOff]
 					);
 			}
 			else
@@ -8482,9 +8509,9 @@ VK_IMPORT_DEVICE
 					  m_commandBuffer
 					, _program.m_pipelineLayout
 					, _program.m_fsh->m_pushConstantStage
-					, 0
+					, fsOff
 					, fsSize
-					, m_fsPushScratch
+					, &m_fsPushScratch[fsOff]
 					);
 			}
 		}
@@ -8843,7 +8870,7 @@ VK_IMPORT_DEVICE
 			return allocateMemory(_requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, _memory, false, _type);
 		}
 
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 		VkResult allocateRebarMemory(const VkMemoryRequirements* _requirements, MemoryType::Enum _type, DeviceMemoryAllocationVK* _memory, bool& _outCoherent)
 		{
 			_outCoherent = false;
@@ -8875,7 +8902,7 @@ VK_IMPORT_DEVICE
 
 			return VK_ERROR_OUT_OF_DEVICE_MEMORY;
 		}
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 
 		bool ensureBindlessTable()
 		{
@@ -9130,7 +9157,7 @@ VK_IMPORT_DEVICE
 			vkDestroy(m_bindlessSetLayout);
 		}
 
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 		VkCommandBuffer beginAsyncTransfer()
 		{
 			const uint32_t slot = m_transferSlot;
@@ -9221,7 +9248,7 @@ VK_IMPORT_DEVICE
 				m_pendingTransferWaitValue = 0;
 			}
 		}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 		void resetUniformScratchDedup()
 		{
@@ -9510,7 +9537,7 @@ VK_IMPORT_DEVICE
 		using DescriptorSetMap = bx::HashMapT<uint32_t, VkDescriptorSet>;
 		DescriptorSetMap m_descriptorSetMap{g_allocatorHandle};
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		VkDescriptorPool m_persistentDescriptorPools[kMaxDescriptorPoolChunks];
 		uint16_t m_numPersistentDescriptorPools;
 		uint16_t m_persistentDescriptorPoolIdx;
@@ -9526,7 +9553,7 @@ VK_IMPORT_DEVICE
 		VkPipelineLayout m_boundDescLayout[2];
 		uint32_t         m_boundDescNumOffsets[2];
 		uint32_t         m_boundDescOffsets[2][2];
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 		VkCommandBuffer  m_boundBindlessCmd[2];
 		VkPipelineLayout m_boundBindlessLayout[2];
@@ -9644,7 +9671,7 @@ VK_IMPORT_DEVICE
 
 		bool m_variableRateShadingSupported;
 		bool m_depthResolveSupported;
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 		bool m_useDynamicRendering;
 		bool m_useDynamicRenderingLocalRead;
 		bool m_useSync2;
@@ -10400,7 +10427,7 @@ VK_IMPORT_DEVICE
 		{
 			vkCmdEndRenderPass(_commandBuffer);
 		}
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 		bool              m_lowLatencySupported;
 		LatencyMode::Enum m_lowLatencyMode;
@@ -10444,12 +10471,12 @@ VK_IMPORT_DEVICE
 
 		uint32_t m_pipelineCacheHash;
 
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 		int32_t m_rebarMemoryTypeIndex;
 		bool    m_rebarCoherent;
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 		static constexpr uint64_t kEdsDynamicStateMask = 0
 			| BGFX_STATE_CULL_MASK
 			| BGFX_STATE_FRONT_CCW
@@ -10564,9 +10591,9 @@ VK_IMPORT_DEVICE
 
 			m_edsValid = true;
 		}
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 		static constexpr uint32_t kMaxAsyncTransferSlots = 4;
 		uint32_t        m_transferQueueFamily;
 		VkQueue         m_transferQueue;
@@ -10578,7 +10605,7 @@ VK_IMPORT_DEVICE
 		uint64_t        m_pendingTransferWaitValue;
 		uint32_t        m_transferSlot;
 		bool            m_asyncTransferActive;
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 		FrameBufferHandle m_fbh;
 		VkImageLayout     m_readOnlyDepthLayout;
@@ -11242,9 +11269,9 @@ VK_DESTROY
 
 	void ChunkedScratchBufferVK::destroyChunk(ChunkVK& _chunk)
 	{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		s_renderVK->bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 		vkUnmapMemory(s_renderVK->m_device, _chunk.deviceMem.mem);
 
 		s_renderVK->release(_chunk.buffer);
@@ -11297,7 +11324,7 @@ VK_DESTROY
 		bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		bci.queueFamilyIndexCount = 0;
 		bci.pQueueFamilyIndices   = NULL;
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 		const uint32_t queueFamilies[2] = { s_renderVK->m_globalQueueFamily, s_renderVK->m_transferQueueFamily };
 		if (s_renderVK->m_asyncTransferActive
 		&&  !m_dynamic
@@ -11307,7 +11334,7 @@ VK_DESTROY
 			bci.queueFamilyIndexCount = 2;
 			bci.pQueueFamilyIndices   = queueFamilies;
 		}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 		const VkAllocationCallbacks* allocatorCb = s_renderVK->m_allocatorCb;
 		const VkDevice device = s_renderVK->m_device;
@@ -11316,7 +11343,7 @@ VK_DESTROY
 		VkMemoryRequirements mr;
 		vkGetBufferMemoryRequirements(device, m_buffer, &mr);
 
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 		m_rebarMapped   = false;
 		m_rebarCoherent = false;
 		m_rebarData     = NULL;
@@ -11364,11 +11391,11 @@ VK_DESTROY
 		VK_CHECK(s_renderVK->allocateDeviceLocalMemory(&mr, MemoryKindVK::Buffer, MemoryType::Buffer, &m_deviceMem) );
 
 		VK_CHECK(vkBindBufferMemory(device, m_buffer, m_deviceMem.mem, m_deviceMem.offset) );
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 
 		if (!m_dynamic)
 		{
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 			if (s_renderVK->m_asyncTransferActive)
 			{
 				StagingBufferVK stagingBuffer = s_renderVK->allocFromScratchStagingBuffer(_size, 16, _data);
@@ -11387,7 +11414,7 @@ VK_DESTROY
 				}
 			}
 			else
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 			{
 				update(_commandBuffer, 0, _size, _data);
 			}
@@ -11399,7 +11426,7 @@ VK_DESTROY
 		BGFX_PROFILER_SCOPE("BufferVK::update", kColorFrame);
 		BX_UNUSED(_discard);
 
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 		if (m_rebarMapped && NULL != m_rebarData && _offset + _size <= m_size)
 		{
 			bx::memCopy(m_rebarData + _offset, _data, _size);
@@ -11426,7 +11453,7 @@ VK_DESTROY
 
 			return;
 		}
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 
 		StagingBufferVK stagingBuffer = s_renderVK->allocFromScratchStagingBuffer(_size, 16, _data);
 
@@ -11479,7 +11506,7 @@ VK_DESTROY
 	{
 		if (VK_NULL_HANDLE != m_buffer)
 		{
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 			if (m_rebarMapped)
 			{
 				s_renderVK->unmapMemory(m_deviceMem);
@@ -11487,7 +11514,7 @@ VK_DESTROY
 				m_rebarCoherent = false;
 				m_rebarData     = NULL;
 			}
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 			s_renderVK->release(m_buffer);
 			s_renderVK->recycleMemory(m_deviceMem);
 
@@ -11550,11 +11577,14 @@ VK_DESTROY
 		uint16_t count;
 		bx::read(&reader, count, &err);
 
-		m_numPredefined     = 0;
-		m_numUniforms       = count;
-		m_numTextures       = 0;
-		m_pushConstantSize  = 0;
-		m_pushConstantStage = 0;
+		m_numPredefined      = 0;
+		m_numUniforms        = count;
+		m_numTextures        = 0;
+		m_pushConstantOffset = 0;
+		m_pushConstantSize   = 0;
+		m_pushConstantStage  = 0;
+		uint16_t pushStart   = 128;
+		uint16_t pushEnd     = 0;
 
 		m_oldBindingModel = isShaderVerLess(magic, 11);
 
@@ -11771,7 +11801,8 @@ VK_DESTROY
 
 								kind = "push";
 								m_pushConstantBuffer->writeUniformHandle(baseType|fragmentBit, regIndex, info->m_handle, regCount);
-								m_pushConstantSize = bx::max(m_pushConstantSize, endByte);
+								pushStart = bx::min(pushStart, regIndex);
+								pushEnd   = bx::max(pushEnd, endByte);
 								m_pushConstantStage = shaderStage;
 							}
 							else
@@ -11798,6 +11829,12 @@ VK_DESTROY
 					, texDimension
 					);
 				BX_UNUSED(kind);
+			}
+
+			if (pushEnd > pushStart)
+			{
+				m_pushConstantOffset = pushStart;
+				m_pushConstantSize   = uint16_t(pushEnd - pushStart);
 			}
 
 			if (NULL != m_constantBuffer)
@@ -12069,7 +12106,7 @@ VK_DESTROY
 		uint32_t numBindings = m_vsh->m_numBindings + (m_fsh ? m_fsh->m_numBindings : 0);
 
 		const bool usePush = true
-			&& !BX_ENABLED(BGFX_CONFIG_REFLET_VK_FAST_SUBMIT)
+			&& !BX_ENABLED(BGFX_CONFIG_VK_FAST_SUBMIT)
 			&& s_renderVK->m_usePushDescriptor
 			&& 0 < numBindings
 			&& numBindings <= s_renderVK->m_maxPushDescriptors
@@ -12163,25 +12200,26 @@ VK_DESTROY
 			}
 		}
 
-		m_pushConstantSize  = 0;
-		m_pushConstantStage = 0;
-		if (0 < m_vsh->m_pushConstantSize)
-		{
-			m_pushConstantSize   = bx::max(m_pushConstantSize, m_vsh->m_pushConstantSize);
-			m_pushConstantStage |= m_vsh->m_pushConstantStage;
-		}
-		if (NULL != m_fsh && 0 < m_fsh->m_pushConstantSize)
-		{
-			m_pushConstantSize   = bx::max(m_pushConstantSize, m_fsh->m_pushConstantSize);
-			m_pushConstantStage |= m_fsh->m_pushConstantStage;
-		}
+		const uint16_t vsOff = m_vsh->m_pushConstantOffset;
+		const uint16_t vsSize = m_vsh->m_pushConstantSize;
+		const VkShaderStageFlags vsStage = m_vsh->m_pushConstantStage;
+		const uint16_t fsOff = NULL != m_fsh ? m_fsh->m_pushConstantOffset : 0;
+		const uint16_t fsSize = NULL != m_fsh ? m_fsh->m_pushConstantSize : 0;
+		const VkShaderStageFlags fsStage = NULL != m_fsh ? m_fsh->m_pushConstantStage : 0;
+
+		m_pushConstantSize  = uint16_t(vsSize + fsSize);
+		m_pushConstantStage = (0 < vsSize ? vsStage : 0) | (0 < fsSize ? fsStage : 0);
 
 		bx::HashMurmur2A pipelineMurmur;
 		pipelineMurmur.begin();
 		pipelineMurmur.add(descriptorSetLayoutHash);
 		pipelineMurmur.add(uint32_t(m_usesBindless ? 1 : 0) );
-		pipelineMurmur.add(uint32_t(m_pushConstantStage) );
-		pipelineMurmur.add(uint32_t(m_pushConstantSize) );
+		pipelineMurmur.add(uint32_t(vsStage) );
+		pipelineMurmur.add(uint32_t(vsOff) );
+		pipelineMurmur.add(uint32_t(vsSize) );
+		pipelineMurmur.add(uint32_t(fsStage) );
+		pipelineMurmur.add(uint32_t(fsOff) );
+		pipelineMurmur.add(uint32_t(fsSize) );
 		const uint32_t pipelineLayoutHash = pipelineMurmur.end();
 
 		m_pipelineLayout = s_renderVK->m_pipelineLayoutCache.find(pipelineLayoutHash);
@@ -12200,24 +12238,38 @@ VK_DESTROY
 				setLayouts[setLayoutCount++] = s_renderVK->m_bindlessSetLayout.vk;
 			}
 
-			VkPushConstantRange pushConstantRange;
+			VkPushConstantRange pushConstantRanges[2];
+			uint32_t pushConstantRangeCount = 0;
+			if (0 < vsSize && 0 < fsSize)
+			{
+				const bool disjoint = (vsOff + vsSize <= fsOff) || (fsOff + fsSize <= vsOff);
+				if (disjoint)
+				{
+					pushConstantRanges[pushConstantRangeCount++] = { vsStage, vsOff, vsSize };
+					pushConstantRanges[pushConstantRangeCount++] = { fsStage, fsOff, fsSize };
+				}
+				else
+				{
+					const uint16_t off = bx::min(vsOff, fsOff);
+					const uint16_t end = bx::max<uint16_t>(uint16_t(vsOff + vsSize), uint16_t(fsOff + fsSize) );
+					pushConstantRanges[pushConstantRangeCount++] = { vsStage | fsStage, off, uint32_t(end - off) };
+				}
+			}
+			else if (0 < vsSize)
+			{
+				pushConstantRanges[pushConstantRangeCount++] = { vsStage, vsOff, vsSize };
+			}
+			else if (0 < fsSize)
+			{
+				pushConstantRanges[pushConstantRangeCount++] = { fsStage, fsOff, fsSize };
+			}
+
 			VkPipelineLayoutCreateInfo plci;
 			plci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 			plci.pNext = NULL;
 			plci.flags = 0;
-			if (0 < m_pushConstantSize)
-			{
-				pushConstantRange.stageFlags = m_pushConstantStage;
-				pushConstantRange.offset     = 0;
-				pushConstantRange.size       = m_pushConstantSize;
-				plci.pushConstantRangeCount  = 1;
-				plci.pPushConstantRanges     = &pushConstantRange;
-			}
-			else
-			{
-				plci.pushConstantRangeCount = 0;
-				plci.pPushConstantRanges    = NULL;
-			}
+			plci.pushConstantRangeCount = pushConstantRangeCount;
+			plci.pPushConstantRanges = pushConstantRangeCount > 0 ? pushConstantRanges : NULL;
 			plci.setLayoutCount = setLayoutCount;
 			plci.pSetLayouts = setLayoutCount > 0 ? setLayouts : NULL;
 
@@ -12860,7 +12912,7 @@ VK_DESTROY
 		ici.queueFamilyIndexCount = 0;
 		ici.initialLayout         = VK_IMAGE_LAYOUT_UNDEFINED;
 		ici.sharingMode           = VK_SHARING_MODE_EXCLUSIVE;
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 		const uint32_t queueFamilies[2] = { s_renderVK->m_globalQueueFamily, s_renderVK->m_transferQueueFamily };
 		if (s_renderVK->m_asyncTransferActive
 		&&  s_renderVK->m_transferQueueFamily != s_renderVK->m_globalQueueFamily
@@ -12871,7 +12923,7 @@ VK_DESTROY
 			ici.queueFamilyIndexCount = 2;
 			ici.pQueueFamilyIndices   = queueFamilies;
 		}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 		ici.usage                 = 0
 			| VK_IMAGE_USAGE_TRANSFER_SRC_BIT
 			| VK_IMAGE_USAGE_TRANSFER_DST_BIT
@@ -13358,7 +13410,7 @@ VK_DESTROY
 					s_renderVK->unmapMemory(stagingBuffer.m_deviceMem);
 				}
 
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 				const bool useAsync = true
 					&& s_renderVK->m_asyncTransferActive
 					&& 0 == (m_flags & BGFX_TEXTURE_RT_MASK)
@@ -13381,7 +13433,7 @@ VK_DESTROY
 					setState(_commandBuffer, m_sampledLayout);
 				}
 				else
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 				{
 					copyBufferToTexture(_commandBuffer, stagingBuffer.m_buffer, numSrd, bufferCopyInfo);
 				}
@@ -13530,9 +13582,9 @@ VK_DESTROY
 		const VkAllocationCallbacks* allocatorCb = s_renderVK->m_allocatorCb;
 
 		s_renderVK->m_imageViewCache.invalidateWithParent(s_renderVK->m_textures.indexOf(*this) );
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		s_renderVK->bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 		s_renderVK->release(m_textureImage);
 		VK_CHECK(vkCreateImage(device, &tt.ici, allocatorCb, &m_textureImage) );
@@ -14003,9 +14055,9 @@ VK_DESTROY
 		const bool resolve = true;
 
 		::VkRenderPass renderPass = VK_NULL_HANDLE;
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 		if (!s_renderVK->m_useDynamicRendering)
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 		{
 			VK_CHECK(s_renderVK->getRenderPass(1, &_format, &aspect, &resolve, m_sampler.Sample, BGFX_CLEAR_NONE, 0, &renderPass, NULL) );
 		}
@@ -14040,7 +14092,7 @@ VK_DESTROY
 			ivci.image = m_singleMsaaImage;
 			VK_CHECK(vkCreateImageView(device, &ivci, allocatorCb, &views[1]) );
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			if (s_renderVK->m_useDynamicRendering)
 			{
 				VkRenderingAttachmentInfo colorAttachment = {};
@@ -14071,7 +14123,7 @@ VK_DESTROY
 				vkCmdEndRendering(_commandBuffer);
 			}
 			else
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 			{
 				VkFramebufferCreateInfo fci =
 				{
@@ -14884,9 +14936,9 @@ VK_DESTROY
 	VkResult SwapChainVK::createSwapChain()
 	{
 		BGFX_PROFILER_SCOPE("SwapChainVK::createSwapchain", kColorFrame);
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		s_renderVK->bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 		VkResult result = VK_SUCCESS;
 
@@ -15270,9 +15322,9 @@ VK_DESTROY
 	void SwapChainVK::releaseSwapChain()
 	{
 		BGFX_PROFILER_SCOPE("SwapChainVK::releaseSwapChain", kColorFrame);
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		s_renderVK->bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 		if (isLowLatency() )
 		{
@@ -15415,9 +15467,9 @@ VK_DESTROY
 	void SwapChainVK::releaseAttachments()
 	{
 		BGFX_PROFILER_SCOPE("SwapChainVK::releaseAttachments", kColorFrame);
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		s_renderVK->bumpResourceDestroyEpoch();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 		release(m_backBufferDepthStencilImageView);
 		release(m_backBufferColorMsaaImageView);
@@ -16227,7 +16279,7 @@ VK_DESTROY
 		m_resolved = 0;
 	}
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 	VkImageView FrameBufferVK::getResolveImageView(uint8_t _idx)
 	{
 		if (VK_NULL_HANDLE == m_resolveImageViews[_idx])
@@ -16262,7 +16314,7 @@ VK_DESTROY
 
 		return m_resolveImageViews[_idx];
 	}
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 	VkFramebuffer FrameBufferVK::getFramebuffer(uint16_t _resolve)
 	{
@@ -16598,9 +16650,9 @@ VK_DESTROY
 		m_submitted = 0;
 		m_timelineValue = 0;
 		bx::memSet(m_commandListTimelineValue, 0, sizeof(m_commandListTimelineValue) );
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		m_needsFullEndBarrier = false;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 		VkCommandPoolCreateInfo cpci;
 		cpci.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -16781,14 +16833,14 @@ VK_DESTROY
 			m_activeCommandBuffer = commandList.m_commandBuffer;
 			m_currentFence = commandList.m_fence;
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			m_needsFullEndBarrier = false;
 			s_renderVK->resetBoundDescriptorSets();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			s_renderVK->resetBoundBindlessDescriptorSets();
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 			s_renderVK->resetExtendedDynamicState();
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
 			s_renderVK->m_occlusionQuery.reset(m_currentFrameInFlight, m_activeCommandBuffer);
 
@@ -16849,7 +16901,7 @@ VK_DESTROY
 				s_renderVK->m_textures[th.idx].setState(m_activeCommandBuffer, VK_IMAGE_LAYOUT_GENERAL);
 			}
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			if (m_external.getCount() > 0
 			||  m_needsFullEndBarrier
 			||  _wait
@@ -16868,7 +16920,7 @@ VK_DESTROY
 				, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
 				, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
 				);
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 			VK_CHECK(vkEndCommandBuffer(m_activeCommandBuffer) );
 
@@ -16889,7 +16941,7 @@ VK_DESTROY
 			}
 
 			bool hasTransferWait = false;
-#if BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#if BGFX_CONFIG_VK_ASYNC_TRANSFER
 			if (s_renderVK->m_asyncTransferActive
 			&&  VK_NULL_HANDLE != s_renderVK->m_transferTimelineSemaphore
 			&&  0 < s_renderVK->m_pendingTransferWaitValue)
@@ -16901,7 +16953,7 @@ VK_DESTROY
 				++totalWaitSemaphores;
 				hasTransferWait = true;
 			}
-#endif // BGFX_CONFIG_REFLET_VK_ASYNC_TRANSFER
+#endif // BGFX_CONFIG_VK_ASYNC_TRANSFER
 
 			VkSubmitInfo si;
 			si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -16993,9 +17045,9 @@ VK_DESTROY
 
 			m_activeCommandBuffer = VK_NULL_HANDLE;
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 			s_renderVK->resetBoundDescriptorSets();
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 			s_renderVK->resetBoundBindlessDescriptorSets();
 
 			m_currentFrameInFlight = (m_currentFrameInFlight + 1) % s_renderVK->m_maxFrameLatency;
@@ -17110,16 +17162,16 @@ VK_DESTROY
 	void CommandQueueVK::addExternal(TextureHandle _handle)
 	{
 		m_external.add(_handle);
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		m_needsFullEndBarrier = true;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 	}
 
 	void CommandQueueVK::removeExternal(TextureHandle _handle)
 	{
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		m_needsFullEndBarrier = true;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 		for (uint32_t ii = 0, num = m_external.getCount(); ii < num; ++ii)
 		{
 			if (m_external[ii].idx == _handle.idx)
@@ -17852,9 +17904,9 @@ VK_DESTROY
 		constexpr uint32_t kMaxBarriers = 32;
 		VkImageMemoryBarrier barrier[kMaxBarriers];
 		uint32_t numBarriers = 0;
-#if BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#if BGFX_CONFIG_VK_SYNC2_BARRIERS
 		VkPipelineStageFlags dstStages = 0;
-#endif // BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#endif // BGFX_CONFIG_VK_SYNC2_BARRIERS
 
 		for (uint32_t num = m_transientPlaces.getCount(); m_transientNext < num && m_transientPlaces[m_transientNext].first <= _pos; ++m_transientNext)
 		{
@@ -17873,19 +17925,19 @@ VK_DESTROY
 			{
 				if (kMaxBarriers == numBarriers)
 				{
-#if BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#if BGFX_CONFIG_VK_SYNC2_BARRIERS
 					vkCmdPipelineBarrier(m_commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, dstStages ? dstStages : VkPipelineStageFlags(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT), 0, 0, NULL, 0, NULL, numBarriers, barrier);
 					dstStages = 0;
 #else
 					vkCmdPipelineBarrier(m_commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, numBarriers, barrier);
-#endif // BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#endif // BGFX_CONFIG_VK_SYNC2_BARRIERS
 					numBarriers = 0;
 				}
 
 				const bool resolve = 1 == ii;
 				const VkImageLayout targetLayout = resolve ? texture.m_sampledLayout : layout;
 
-#if BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#if BGFX_CONFIG_VK_SYNC2_BARRIERS
 				VkAccessFlags srcAccess = 0;
 				VkAccessFlags dstAccess = 0;
 				if (VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL == targetLayout)
@@ -17911,7 +17963,7 @@ VK_DESTROY
 #else
 				VkAccessFlags srcAccess = VK_ACCESS_MEMORY_WRITE_BIT;
 				VkAccessFlags dstAccess = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
-#endif // BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#endif // BGFX_CONFIG_VK_SYNC2_BARRIERS
 
 				barrier[numBarriers] =
 				{
@@ -17942,11 +17994,11 @@ VK_DESTROY
 
 		if (0 < numBarriers)
 		{
-#if BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#if BGFX_CONFIG_VK_SYNC2_BARRIERS
 			vkCmdPipelineBarrier(m_commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, dstStages ? dstStages : VkPipelineStageFlags(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT), 0, 0, NULL, 0, NULL, numBarriers, barrier);
 #else
 			vkCmdPipelineBarrier(m_commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, numBarriers, barrier);
-#endif // BGFX_CONFIG_REFLET_VK_SYNC2_BARRIERS
+#endif // BGFX_CONFIG_VK_SYNC2_BARRIERS
 		}
 	}
 
@@ -18096,9 +18148,9 @@ VK_DESTROY
 		rpbi.pClearValues    = NULL;
 
 		bool beginRenderPass = false;
-#if BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#if BGFX_CONFIG_VK_MERGE_RENDERPASS
 		Rect activeRenderArea(0, 0, 0, 0);
-#endif // BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#endif // BGFX_CONFIG_VK_MERGE_RENDERPASS
 
 		Profiler<TimerQueryVK> profiler(
 			  _render
@@ -18180,7 +18232,7 @@ VK_DESTROY
 					{
 						rii.m_wasCompute = false;
 						currentBindHash = 0;
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 						if (m_useDynamicRendering)
 						{
 							setMemoryBarrier(
@@ -18189,10 +18241,10 @@ VK_DESTROY
 								, VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT | VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT
 								);
 						}
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 					}
 
-#if BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#if BGFX_CONFIG_VK_MERGE_RENDERPASS
 					if (beginRenderPass)
 					{
 						bool canMerge = true
@@ -18238,7 +18290,7 @@ VK_DESTROY
 						endActiveRenderPass(m_commandBuffer);
 						beginRenderPass = false;
 					}
-#endif // BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#endif // BGFX_CONFIG_VK_MERGE_RENDERPASS
 
 					if (viewChanged)
 					{
@@ -18264,7 +18316,7 @@ VK_DESTROY
 
 					submitUniformCache(ucs, view);
 					submitBlit(bs, view);
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT && BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#if BGFX_CONFIG_VK_FAST_SUBMIT && BGFX_CONFIG_VK_MERGE_RENDERPASS
 					const bool renderPassMerged = viewChanged && beginRenderPass && !viewHasBlit;
 					if (!renderPassMerged)
 					{
@@ -18273,7 +18325,7 @@ VK_DESTROY
 					}
 #else
 					currentPipeline = VK_NULL_HANDLE;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT && BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT && BGFX_CONFIG_VK_MERGE_RENDERPASS
 
 					BGFX_VK_PROFILER_END();
 					formatViewName(viewName, _render, view, " ");
@@ -18310,7 +18362,7 @@ VK_DESTROY
 							: clr.m_flags
 							;
 						const uint16_t resolve  = getResolveMask(fb, renderArea, clearFlags);
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 						VkRenderPass renderPass = VK_NULL_HANDLE;
 						if (!m_useDynamicRendering)
 						{
@@ -18318,7 +18370,7 @@ VK_DESTROY
 						}
 #else
 						VkRenderPass renderPass = fb.getRenderPass(clearFlags, resolve);
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 						getFrameBuffer(m_fbh).m_resolveArea.expand(renderArea);
 
@@ -18327,9 +18379,9 @@ VK_DESTROY
 						rii.m_viewScissorRect = rii.m_viewHasScissor ? scissorRect : renderArea;
 						rii.m_restoreScissor = false;
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 						if (!m_useDynamicRendering)
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 						{
 							rpbi.framebuffer = beginRenderPass
 								? fb.m_currentFramebuffer
@@ -18337,7 +18389,7 @@ VK_DESTROY
 								;
 							rpbi.renderPass  = renderPass;
 						}
-#if BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#if BGFX_CONFIG_VK_MERGE_RENDERPASS
 						if (!beginRenderPass)
 						{
 							rpbi.renderArea.offset.x = renderArea.m_x;
@@ -18351,7 +18403,7 @@ VK_DESTROY
 						rpbi.renderArea.offset.y = renderArea.m_y;
 						rpbi.renderArea.extent.width  = renderArea.m_width;
 						rpbi.renderArea.extent.height = renderArea.m_height;
-#endif // BGFX_CONFIG_REFLET_VK_MERGE_RENDERPASS
+#endif // BGFX_CONFIG_VK_MERGE_RENDERPASS
 
 						VkViewport vp;
 						vp.x        =  float(rect.m_x);
@@ -18458,7 +18510,7 @@ VK_DESTROY
 							rpbi.clearValueCount = mrt;
 							rpbi.pClearValues = clearValues;
 
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 							if (m_useDynamicRendering)
 							{
 								if (NULL == fb.m_nwh)
@@ -18479,7 +18531,7 @@ VK_DESTROY
 								beginRenderPass = true;
 							}
 							else
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 							{
 								if (NULL == fb.m_nwh)
 								{
@@ -18556,7 +18608,7 @@ VK_DESTROY
 							endActiveRenderPass(m_commandBuffer);
 							beginRenderPass = false;
 						}
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 						if (m_useDynamicRendering)
 						{
 							setMemoryBarrier(
@@ -18565,7 +18617,7 @@ VK_DESTROY
 								, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT
 								);
 						}
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 					}
 
 					if (viewChanged)
@@ -18692,7 +18744,7 @@ VK_DESTROY
 							{
 								currentBindHash = bindHash;
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 								bool miss = false;
 								currentDescriptorSet = getPersistentDescriptorSet(
 									  program
@@ -18725,10 +18777,10 @@ VK_DESTROY
 								{
 									currentDescriptorSet = *found;
 								}
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 							}
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 							bindDescriptorSets(
 								  m_commandBuffer
 								, VK_PIPELINE_BIND_POINT_COMPUTE
@@ -18748,7 +18800,7 @@ VK_DESTROY
 								, currentNumOffsets
 								, currentSbo.offsets
 								);
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 						}
 
 						if (program.m_usesBindless)
@@ -18806,11 +18858,11 @@ VK_DESTROY
 					}
 				}
 
-#if BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#if BGFX_CONFIG_LOCAL_READ_BARRIER
 				const uint64_t state = draw.m_stateFlags & stateMask & ~BGFX_STATE_LOCAL_READ_BARRIER;
 #else
 				const uint64_t state = draw.m_stateFlags & stateMask;
-#endif // BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#endif // BGFX_CONFIG_LOCAL_READ_BARRIER
 				const uint32_t sampleMask = renderView->m_sampleMask & draw.m_sampleMask;
 				const uint64_t stencil = draw.m_stencil & stencilMask;
 				const uint64_t changedFlags = currentState.m_stateFlags ^ state;
@@ -18894,13 +18946,13 @@ VK_DESTROY
 						: renderView->m_depthBias
 						;
 
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 					const uint64_t psoState   = m_useExtendedDynamicState ? (state & ~kEdsDynamicStateMask) : state;
 					const uint64_t psoStencil = m_useExtendedDynamicState ? 0 : stencil;
 #else
 					const uint64_t psoState   = state;
 					const uint64_t psoStencil = stencil;
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
 					if (pipelineState.valid
 					&&  pipelineState.state           == psoState
@@ -18954,12 +19006,12 @@ VK_DESTROY
 						vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 					}
 
-#if BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#if BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 					if (m_useExtendedDynamicState)
 					{
 						applyExtendedDynamicState(m_commandBuffer, state, stencil);
 					}
-#endif // BGFX_CONFIG_REFLET_VK_EXTENDED_DYNAMIC_STATE
+#endif // BGFX_CONFIG_VK_EXTENDED_DYNAMIC_STATE
 
 					const bool hasStencil = stencilEnabled(stencil);
 
@@ -19141,7 +19193,7 @@ VK_DESTROY
 							{
 								currentBindHash = bindHash;
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 								bool miss = false;
 								currentDescriptorSet = getPersistentDescriptorSet(
 									  program
@@ -19174,10 +19226,10 @@ VK_DESTROY
 								{
 									currentDescriptorSet = *found;
 								}
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 							}
 
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 							bindDescriptorSets(
 								  m_commandBuffer
 								, VK_PIPELINE_BIND_POINT_GRAPHICS
@@ -19197,7 +19249,7 @@ VK_DESTROY
 								, currentNumOffsets
 								, currentSbo.offsets
 								);
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 						}
 
 						if (program.m_usesBindless)
@@ -19237,18 +19289,18 @@ VK_DESTROY
 						m_occlusionQuery.begin(draw.m_occlusionQuery);
 					}
 
-#if BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#if BGFX_CONFIG_LOCAL_READ_BARRIER
 					if (beginRenderPass
 					&&  0 != (draw.m_stateFlags & BGFX_STATE_LOCAL_READ_BARRIER)
 					&&  0 != (g_caps.supported & BGFX_CAPS_LOCAL_READ) )
 					{
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 						if (m_useDynamicRendering)
 						{
 							emitLocalReadBarrierSync2(m_commandBuffer);
 						}
 						else
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 						{
 							VkMemoryBarrier mb;
 							mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -19270,7 +19322,7 @@ VK_DESTROY
 								);
 						}
 					}
-#endif // BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#endif // BGFX_CONFIG_LOCAL_READ_BARRIER
 
 					const uint8_t primIndex = uint8_t( (draw.m_stateFlags & BGFX_STATE_PT_MASK) >> BGFX_STATE_PT_SHIFT);
 					const PrimInfo& prim = s_primInfo[primIndex];

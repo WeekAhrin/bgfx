@@ -2598,16 +2598,16 @@ namespace bgfx
 									);
 							}
 
-							const bool usesRefletFbFetch = true
+							const bool usesEsslFbFetch = true
 								&& 0 != esslVersion
 								&& _options.shaderType == 'f'
 								&& !bx::findIdentifierMatch(input, "bgfx_LastFragColor").isEmpty()
 								;
 
-							if (usesRefletFbFetch)
+							if (usesEsslFbFetch)
 							{
 								code.addPrintf(
-									  "// @reflet-gl-fbfetch\n"
+									  "// @bgfx-essl-fbfetch\n"
 									  "uniform vec4 bgfx_LastFragColor_in;\n"
 									  "#define bgfx_LastFragColor bgfx_LastFragColor_in\n"
 									);

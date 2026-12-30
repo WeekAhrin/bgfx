@@ -613,11 +613,11 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_copyEpoch(0)
 			, m_copyBegin(0)
 			, m_copyEnd(0)
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 			, m_rebarMapped(false)
 			, m_rebarCoherent(false)
 			, m_rebarData(NULL)
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 		{
 		}
 
@@ -634,11 +634,11 @@ VK_DESTROY_FUNC(DescriptorSet);
 		uint32_t m_copyEpoch;
 		uint32_t m_copyBegin;
 		uint32_t m_copyEnd;
-#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#if BGFX_CONFIG_VK_REBAR_UPLOAD
 		bool m_rebarMapped;
 		bool m_rebarCoherent;
 		uint8_t* m_rebarData;
-#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+#endif // BGFX_CONFIG_VK_REBAR_UPLOAD
 	};
 
 	typedef BufferVK IndexBufferVK;
@@ -693,6 +693,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_hash(0)
 			, m_numUniforms(0)
 			, m_size(0)
+			, m_pushConstantOffset(0)
 			, m_pushConstantSize(0)
 			, m_pushConstantStage(0)
 			, m_numPredefined(0)
@@ -717,6 +718,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 		uint32_t m_hash;
 		uint16_t m_numUniforms;
 		uint16_t m_size;
+		uint16_t m_pushConstantOffset;
 		uint16_t m_pushConstantSize;
 		VkShaderStageFlags m_pushConstantStage;
 		uint8_t m_numPredefined;
@@ -767,6 +769,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_fsh(NULL)
 			, m_descriptorSetLayout(VK_NULL_HANDLE)
 			, m_pipelineLayout(VK_NULL_HANDLE)
+			, m_pushConstantOffset(0)
 			, m_pushConstantSize(0)
 			, m_pushConstantStage(0)
 			, m_pushDescriptors(false)
@@ -791,6 +794,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 
 		VkDescriptorSetLayout m_descriptorSetLayout;
 		VkPipelineLayout m_pipelineLayout;
+		uint16_t m_pushConstantOffset;
 		uint16_t m_pushConstantSize;
 		VkShaderStageFlags m_pushConstantStage;
 		bool m_pushDescriptors;
@@ -1141,9 +1145,9 @@ VK_DESTROY_FUNC(DescriptorSet);
 		VkRenderPass getRenderPass(uint16_t _clearFlags, uint16_t _resolve = 0) const;
 
 		VkFramebuffer getFramebuffer(uint16_t _resolve);
-#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#if BGFX_CONFIG_VK_DYNAMIC_RENDERING
 		VkImageView getResolveImageView(uint8_t _idx);
-#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+#endif // BGFX_CONFIG_VK_DYNAMIC_RENDERING
 
 		void resolve();
 
@@ -1278,9 +1282,9 @@ VK_DESTROY_FUNC(DescriptorSet);
 		bx::ArrayT<Callback> m_releaseCallback[BGFX_CONFIG_MAX_FRAME_LATENCY];
 		using ExternalTextureArray = bx::ArrayT<TextureHandle>;
 		ExternalTextureArray m_external{g_allocatorHandle};
-#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#if BGFX_CONFIG_VK_FAST_SUBMIT
 		bool m_needsFullEndBarrier = false;
-#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+#endif // BGFX_CONFIG_VK_FAST_SUBMIT
 
 	private:
 		template<typename Ty>

@@ -1718,9 +1718,9 @@ namespace bgfx { namespace gl
 			, m_uintAttribMask(0)
 		{
 			m_instanceData[0] = -1;
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			resetUniformCache();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void create(const ShaderGL& _vsh, const ShaderGL& _fsh);
@@ -1746,7 +1746,7 @@ namespace bgfx { namespace gl
 		void unbindInstanceData() const;
 		void unbindAttributes();
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		static constexpr uint32_t kMaxInlineUniformCacheSlots = 64;
 		static constexpr uint32_t kUniformCacheMaxBytes     = 64;
 
@@ -1789,7 +1789,7 @@ namespace bgfx { namespace gl
 		}
 
 		UniformCacheEntry m_uniformCache[kMaxInlineUniformCacheSlots];
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		GLuint m_id;
 

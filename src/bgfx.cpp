@@ -1920,7 +1920,7 @@ namespace bgfx
 
 		parallelFor(m_numRenderItems, 16384, remapSortKeys, this);
 
-#if BGFX_CONFIG_REFLET_FAST_MONOTONIC_SORT
+#if BGFX_CONFIG_FAST_MONOTONIC_SORT
 		bool sortKeysSorted = true;
 		for (uint32_t ii = 1, num = m_numRenderItems; ii < num; ++ii)
 		{
@@ -1950,11 +1950,11 @@ namespace bgfx
 		const uint32_t tempRender = !sortKeysSorted && m_numRenderItems > 1 ? m_numRenderItems : 0;
 		const uint32_t tempBlit   = !blitKeysSorted && m_numBlitItems > 1 ? m_numBlitItems : 0;
 		const uint32_t tempUcf    = m_uniformCacheFrame.m_numItems > 1 ? m_uniformCacheFrame.m_numItems : 0;
-#if BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
+#if BGFX_CONFIG_FAST_DEDUP_BIND
 		const uint32_t tempDedup  = (m_needBindDedup && m_numRenderBinds > 8) ? m_numRenderBinds : 0;
 #else
 		const uint32_t tempDedup  = m_needBindDedup ? m_numRenderBinds : 0;
-#endif // BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
+#endif // BGFX_CONFIG_FAST_DEDUP_BIND
 		const uint32_t tempCount  = bx::max(tempRender, tempBlit, tempUcf, tempDedup);
 
 		if (tempCount > 0)
@@ -1999,7 +1999,7 @@ namespace bgfx
 		bx::radixSort(m_blitKeys, (uint32_t*)s_ctx->m_tempKeys, m_numBlitItems);
 
 		m_uniformCacheFrame.sort(m_viewOrder, s_ctx->m_tempKeys);
-#endif // BGFX_CONFIG_REFLET_FAST_MONOTONIC_SORT
+#endif // BGFX_CONFIG_FAST_MONOTONIC_SORT
 
 		dedupBind();
 	}
@@ -2011,7 +2011,7 @@ namespace bgfx
 			return;
 		}
 
-#if BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
+#if BGFX_CONFIG_FAST_DEDUP_BIND
 		if (m_numRenderBinds <= 1)
 		{
 			return;
@@ -2075,7 +2075,7 @@ namespace bgfx
 
 			return;
 		}
-#endif // BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
+#endif // BGFX_CONFIG_FAST_DEDUP_BIND
 
 		BGFX_PROFILER_SCOPE("bgfx/DedupBind", kColorSubmit);
 

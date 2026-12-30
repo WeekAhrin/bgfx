@@ -1132,14 +1132,20 @@ namespace bgfx { namespace spirv
 						for (auto& resource : resourcesrefl.push_constant_buffers)
 						{
 							const spirv_cross::SPIRType& blockType = refl.get_type(resource.base_type_id);
-							const uint32_t rawSize  = uint32_t(refl.get_declared_struct_size(blockType) );
+							uint32_t memberOffset = 0;
+							if (!blockType.member_types.empty() )
+							{
+								memberOffset = uint32_t(refl.type_struct_member_offset(blockType, 0) );
+							}
+							const uint32_t rawEnd   = uint32_t(refl.get_declared_struct_size(blockType) );
+							const uint32_t rawSize  = rawEnd > memberOffset ? (rawEnd - memberOffset) : 0;
 							const uint32_t byteSize = bx::alignUp(rawSize, 16);
 
-							if (0 == byteSize || 128 < byteSize)
+							if (0 != (memberOffset & 15) || 0 == byteSize || 128 < memberOffset + byteSize)
 							{
 								bx::write(_messageWriter, &messageErr
-									, "Error: Push constant block size (%u bytes) must be in [1, 128].\n"
-									, rawSize
+									, "Error: Push constant range [%u, %u) must be 16-byte aligned and within [0, 128].\n"
+									, memberOffset, memberOffset + byteSize
 									);
 								compiled = false;
 								break;
@@ -1159,7 +1165,7 @@ namespace bgfx { namespace spirv
 							un.name     = bx::String(name);
 							un.type     = UniformType::Enum(UniformType::Vec4 | kUniformPushConstantBit);
 							un.num      = uint16_t(byteSize / 16);
-							un.regIndex = 0;
+							un.regIndex = uint16_t(memberOffset);
 							un.regCount = un.num;
 							uniforms.add(un);
 						}

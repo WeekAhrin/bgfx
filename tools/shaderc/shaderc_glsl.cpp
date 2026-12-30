@@ -213,7 +213,7 @@ namespace bgfx { namespace glsl
 				spirv.set(bx::ArrayViewT<uint32_t>(generated.data(), uint32_t(generated.size() ) ) );
 			}
 
-			const bool usesRefletFbFetch = es && !bx::strFind(_code, "@reflet-gl-fbfetch").isEmpty();
+			const bool usesEsslFbFetch = es && !bx::strFind(_code, "@bgfx-essl-fbfetch").isEmpty();
 
 			spvtools::Optimizer opt(SPV_ENV_OPENGL_4_5);
 
@@ -334,7 +334,7 @@ namespace bgfx { namespace glsl
 
 			bx::StringBuilder finalSource;
 			bx::StringBuilder rewrittenFbFetch;
-			if (usesRefletFbFetch)
+			if (usesEsslFbFetch)
 			{
 				if (bx::strFind(source, "GL_EXT_shader_framebuffer_fetch").isEmpty() )
 				{
@@ -432,7 +432,7 @@ namespace bgfx { namespace glsl
 				un.type = getUniformType(type);
 
 				if (0 == bx::strCmp(un.name.getCPtr(), "bgfx_ndc")
-				||  (usesRefletFbFetch && 0 == bx::strCmp(un.name.getCPtr(), "bgfx_LastFragColor_in")) )
+				||  (usesEsslFbFetch && 0 == bx::strCmp(un.name.getCPtr(), "bgfx_LastFragColor_in")) )
 				{
 					continue;
 				}

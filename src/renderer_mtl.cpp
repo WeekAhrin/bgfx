@@ -8661,13 +8661,13 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 						if (0 != vertexUniformBufferSize)
 						{
-#if BGFX_CONFIG_REFLET_MTL_SET_BYTES
+#if BGFX_CONFIG_MTL_SET_BYTES
 							if (vertexUniformBufferSize <= 4096)
 							{
 								m_computeCommandEncoder->setBytes(m_vsScratch, vertexUniformBufferSize, 0);
 							}
 							else
-#endif // BGFX_CONFIG_REFLET_MTL_SET_BYTES
+#endif // BGFX_CONFIG_MTL_SET_BYTES
 							{
 								ChunkedScratchBufferOffset sbo;
 								m_uniformScratchBuffer.write(sbo, m_vsScratch, vertexUniformBufferSize);
@@ -8799,11 +8799,11 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					}
 				}
 
-#if BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#if BGFX_CONFIG_LOCAL_READ_BARRIER
 				const uint64_t newFlags   = draw.m_stateFlags & stateMask & ~BGFX_STATE_LOCAL_READ_BARRIER;
 #else
 				const uint64_t newFlags   = draw.m_stateFlags & stateMask;
-#endif // BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#endif // BGFX_CONFIG_LOCAL_READ_BARRIER
 				uint64_t changedFlags     = currentState.m_stateFlags ^ newFlags;
 				currentState.m_stateFlags = newFlags;
 
@@ -9078,7 +9078,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 					if (0 != vertexUniformBufferSize
 					||  0 != fragmentUniformBufferSize)
 					{
-#if BGFX_CONFIG_REFLET_MTL_SET_BYTES
+#if BGFX_CONFIG_MTL_SET_BYTES
 						const bool vsInline = vertexUniformBufferSize > 0 && vertexUniformBufferSize <= 4096;
 						const bool fsInline = fragmentUniformBufferSize > 0 && fragmentUniformBufferSize <= 4096;
 						const uint32_t vsBufSize = vsInline ? 0u : vertexUniformBufferSize;
@@ -9119,7 +9119,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 						{
 							setFragmentUniformBuffer(sbo.buffer, sbo.offsets[1]);
 						}
-#endif // BGFX_CONFIG_REFLET_MTL_SET_BYTES
+#endif // BGFX_CONFIG_MTL_SET_BYTES
 					}
 				}
 

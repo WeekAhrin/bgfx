@@ -1196,7 +1196,7 @@ WL_EGL_IMPORT
 		}
 	}
 
-	typedef EGLBoolean (EGLAPIENTRYP PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC)(EGLDisplay dpy, EGLSurface surface, EGLint* rects, EGLint n_rects);
+	typedef EGLBoolean (EGLAPIENTRYP PFNEGLSWAPBUFFERSWITHDAMAGE_BGFX_PROC)(EGLDisplay dpy, EGLSurface surface, EGLint* rects, EGLint n_rects);
 
 	bool eglSwapBuffersWithDamage(
 		  GlContext& _ctx
@@ -1235,7 +1235,7 @@ WL_EGL_IMPORT
 		}
 
 		static EGLDisplay s_damageDisplay = EGL_NO_DISPLAY;
-		static PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC s_swapWithDamage = NULL;
+		static PFNEGLSWAPBUFFERSWITHDAMAGE_BGFX_PROC s_swapWithDamage = NULL;
 
 		if (s_damageDisplay != _ctx.m_display)
 		{
@@ -1247,7 +1247,7 @@ WL_EGL_IMPORT
 			{
 				if (!bx::findIdentifierMatch(extensions, "EGL_KHR_swap_buffers_with_damage").isEmpty() )
 				{
-					s_swapWithDamage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC>(
+					s_swapWithDamage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGE_BGFX_PROC>(
 						eglGetProcAddress("eglSwapBuffersWithDamageKHR")
 						);
 				}
@@ -1255,7 +1255,7 @@ WL_EGL_IMPORT
 				if (NULL == s_swapWithDamage
 				&&  !bx::findIdentifierMatch(extensions, "EGL_EXT_swap_buffers_with_damage").isEmpty() )
 				{
-					s_swapWithDamage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC>(
+					s_swapWithDamage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGE_BGFX_PROC>(
 						eglGetProcAddress("eglSwapBuffersWithDamageEXT")
 						);
 				}

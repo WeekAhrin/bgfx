@@ -2588,17 +2588,17 @@ namespace bgfx { namespace gl
 			, m_currentProgramObj(NULL)
 			, m_swapChainDamageFb(BGFX_INVALID_HANDLE)
 			, m_numSwapChainDamageRects(0)
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			, m_transientVbRing(GL_ARRAY_BUFFER, 4u * 1024u * 1024u)
 			, m_transientIbRing(GL_ELEMENT_ARRAY_BUFFER, 1u * 1024u * 1024u)
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		{
 			bx::memSet(m_msaaBackBufferRbos,     0, sizeof(m_msaaBackBufferRbos) );
 			bx::memSet(m_msaaBackBufferTextures, 0, sizeof(m_msaaBackBufferTextures) );
 			bx::memSet(m_swapChainDamageRects,   0, sizeof(m_swapChainDamageRects) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			invalidateShadowState();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		~RendererContextGL()
@@ -3354,7 +3354,7 @@ namespace bgfx { namespace gl
 					bindVertexArrayCached(m_vao);
 				}
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 				m_dsaSupport = true
 					&& BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
 					&& (s_extension[Extension::ARB_direct_state_access].m_supported
@@ -3394,7 +3394,7 @@ namespace bgfx { namespace gl
 				{
 					GL_CHECK(glMaxShaderCompilerThreadsKHR(0xFFFFFFFFu) );
 				}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 				if constexpr (BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGLES) )
 				{
@@ -3654,10 +3654,10 @@ namespace bgfx { namespace gl
 
 		void shutdown()
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			m_transientVbRing.destroy();
 			m_transientIbRing.destroy();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 			if (m_vaoSupport)
 			{
@@ -3823,9 +3823,9 @@ namespace bgfx { namespace gl
 			m_numSwapChainDamageRects = 0;
 			m_swapChainDamageFb = BGFX_INVALID_HANDLE;
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			invalidateShadowState();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 			if (m_needPresent)
 			{
@@ -4089,10 +4089,10 @@ namespace bgfx { namespace gl
 			}
 
 			GL_CHECK(glDeleteTextures(1, &id) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			invalidateShadowTexture(id);
 			invalidateShadowFbo();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 			return result;
 		}
@@ -4184,9 +4184,9 @@ namespace bgfx { namespace gl
 					}
 
 					GL_CHECK(glBindTexture(texture.m_target, 0) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 					invalidateShadowTexture();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 					bx::memCopy(_data, temp + ti.storageSize*_layer, ti.storageSize);
 					bx::freePtr(temp);
@@ -4251,9 +4251,9 @@ namespace bgfx { namespace gl
 					}
 
 					GL_CHECK(glBindTexture(texture.m_target, 0) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 					invalidateShadowTexture();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 				}
 
 				GL_CHECK(glPixelStorei(GL_PACK_ALIGNMENT, 4) );
@@ -4420,9 +4420,9 @@ namespace bgfx { namespace gl
 					frameBuffer.destroy();
 
 					GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_currentFbo) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 					invalidateShadowFbo();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 				}
 			}
 		}
@@ -4639,9 +4639,9 @@ namespace bgfx { namespace gl
 
 			m_glctx.makeCurrent(NULL);
 			GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_backBufferFbo) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			invalidateShadowState();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void invalidateOcclusionQuery(OcclusionQueryHandle _handle) override
@@ -4867,9 +4867,9 @@ namespace bgfx { namespace gl
 				m_currentFbo = 0;
 
 				GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_currentFbo) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 				invalidateShadowState();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			}
 		}
 
@@ -4929,7 +4929,7 @@ namespace bgfx { namespace gl
 
 		uint32_t setFrameBuffer(FrameBufferHandle _fbh, uint32_t _height, uint16_t _discard = BGFX_CLEAR_NONE, bool _msaa = true)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_fbh.idx == _fbh.idx)
 			{
 				m_fbDiscard = _discard;
@@ -4949,7 +4949,7 @@ namespace bgfx { namespace gl
 				bindFramebufferCached(GL_FRAMEBUFFER, m_currentFbo);
 				return _height;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 			resolveFrameBuffer(_fbh);
 
@@ -5000,16 +5000,16 @@ namespace bgfx { namespace gl
 			}
 
 			const bool contextChanged = prevSwapChain != m_glctx.m_current;
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (contextChanged)
 			{
 				invalidateShadowState();
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 			if (0 != m_vao)
 			{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 				if (contextChanged)
 				{
 					GL_CHECK(glDeleteVertexArrays(1, &m_vao) );
@@ -5021,7 +5021,7 @@ namespace bgfx { namespace gl
 				GL_CHECK(glDeleteVertexArrays(1, &m_vao) );
 				GL_CHECK(glGenVertexArrays(1, &m_vao) );
 				GL_CHECK(glBindVertexArray(m_vao) );
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			}
 
 			if (m_srgbWriteControlSupport)
@@ -5354,7 +5354,7 @@ namespace bgfx { namespace gl
 					blitTexture(m_msaaBackBufferTextures[0], width, height);
 					bindFramebufferCached(GL_FRAMEBUFFER, m_backBufferFbo);
 				}
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 				else if (m_dsaSupport)
 				{
 					GL_CHECK(glBlitNamedFramebuffer(
@@ -5373,7 +5373,7 @@ namespace bgfx { namespace gl
 						) );
 					bindFramebufferCached(GL_FRAMEBUFFER, m_backBufferFbo);
 				}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 				else
 				{
 					bindFramebufferCached(GL_FRAMEBUFFER, m_backBufferFbo);
@@ -6206,7 +6206,7 @@ namespace bgfx { namespace gl
 
 		void invalidateShadowState()
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			m_shadowFbo     = UINT32_MAX;
 			m_shadowReadFbo = UINT32_MAX;
 			m_shadowDrawFbo = UINT32_MAX;
@@ -6224,12 +6224,12 @@ namespace bgfx { namespace gl
 			m_shadowFrontFaceValid = false;
 			m_shadowFrontFace = GL_CW;
 			m_currentProgramObj = NULL;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void invalidateShadowFbo(GLuint _fbo = UINT32_MAX)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (UINT32_MAX == _fbo
 			||  m_shadowFbo == _fbo)
 			{
@@ -6247,12 +6247,12 @@ namespace bgfx { namespace gl
 			}
 #else
 			BX_UNUSED(_fbo);
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void invalidateShadowProgram(GLuint _prog = UINT32_MAX)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (UINT32_MAX == _prog
 			||  m_shadowProgram == _prog)
 			{
@@ -6266,12 +6266,12 @@ namespace bgfx { namespace gl
 			}
 #else
 			BX_UNUSED(_prog);
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void invalidateShadowTexture(GLuint _tex = UINT32_MAX)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			for (uint32_t ii = 0; ii < BX_COUNTOF(m_shadowBoundTex); ++ii)
 			{
 				if (UINT32_MAX == _tex
@@ -6283,12 +6283,12 @@ namespace bgfx { namespace gl
 			}
 #else
 			BX_UNUSED(_tex);
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void bindFramebufferCached(GLenum _target, GLuint _fbo)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (GL_FRAMEBUFFER == _target)
 			{
 				if (m_shadowFbo == _fbo
@@ -6328,36 +6328,36 @@ namespace bgfx { namespace gl
 			}
 #else
 			GL_CHECK(glBindFramebuffer(_target, _fbo) );
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void bindVertexArrayCached(GLuint _vao)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowVao == _vao)
 			{
 				return;
 			}
 			m_shadowVao = _vao;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glBindVertexArray(_vao) );
 		}
 
 		void activeTextureCached(uint32_t _stage)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowActiveTex == _stage)
 			{
 				return;
 			}
 			m_shadowActiveTex = _stage;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glActiveTexture(GL_TEXTURE0 + _stage) );
 		}
 
 		void bindTextureCached(uint32_t _stage, GLenum _target, GLuint _id, bool _needActiveUnit = false)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (_stage < BX_COUNTOF(m_shadowBoundTex)
 			&&  m_shadowBoundTex[_stage].id == _id
 			&&  m_shadowBoundTex[_stage].target == _target)
@@ -6393,12 +6393,12 @@ namespace bgfx { namespace gl
 			BX_UNUSED(_needActiveUnit);
 			GL_CHECK(glActiveTexture(GL_TEXTURE0 + _stage) );
 			GL_CHECK(glBindTexture(_target, _id) );
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void setViewportCached(int32_t _x, int32_t _y, int32_t _w, int32_t _h)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowViewport.w == _w
 			&&  m_shadowViewport.h == _h
 			&&  m_shadowViewport.x == _x
@@ -6410,13 +6410,13 @@ namespace bgfx { namespace gl
 			m_shadowViewport.y = _y;
 			m_shadowViewport.w = _w;
 			m_shadowViewport.h = _h;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glViewport(_x, _y, _w, _h) );
 		}
 
 		void setScissorEnabledCached(bool _enabled)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowScissor.valid
 			&&  m_shadowScissor.enabled == _enabled)
 			{
@@ -6424,7 +6424,7 @@ namespace bgfx { namespace gl
 			}
 			m_shadowScissor.valid   = true;
 			m_shadowScissor.enabled = _enabled;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			if (_enabled)
 			{
 				GL_CHECK(glEnable(GL_SCISSOR_TEST) );
@@ -6437,7 +6437,7 @@ namespace bgfx { namespace gl
 
 		void setScissorCached(int32_t _x, int32_t _y, int32_t _w, int32_t _h)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowScissor.w == _w
 			&&  m_shadowScissor.h == _h
 			&&  m_shadowScissor.x == _x
@@ -6449,13 +6449,13 @@ namespace bgfx { namespace gl
 			m_shadowScissor.y = _y;
 			m_shadowScissor.w = _w;
 			m_shadowScissor.h = _h;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glScissor(_x, _y, _w, _h) );
 		}
 
 		void setBlendDisabledCached()
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowBlend.valid
 			&& !m_shadowBlend.enabled)
 			{
@@ -6463,13 +6463,13 @@ namespace bgfx { namespace gl
 			}
 			m_shadowBlend.valid   = true;
 			m_shadowBlend.enabled = false;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glDisable(GL_BLEND) );
 		}
 
 		void setBlendStateCached(GLenum _srcRgb, GLenum _dstRgb, GLenum _srcAlpha, GLenum _dstAlpha, GLenum _equRgb, GLenum _equAlpha)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowBlend.valid
 			&&  m_shadowBlend.enabled
 			&&  m_shadowBlend.srcRgb   == _srcRgb
@@ -6519,12 +6519,12 @@ namespace bgfx { namespace gl
 			GL_CHECK(glEnable(GL_BLEND) );
 			GL_CHECK(glBlendFuncSeparate(_srcRgb, _dstRgb, _srcAlpha, _dstAlpha) );
 			GL_CHECK(glBlendEquationSeparate(_equRgb, _equAlpha) );
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		void setFrontFaceCached(GLenum _mode)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowFrontFaceValid
 			&&  m_shadowFrontFace == _mode)
 			{
@@ -6532,7 +6532,7 @@ namespace bgfx { namespace gl
 			}
 			m_shadowFrontFaceValid = true;
 			m_shadowFrontFace = _mode;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glFrontFace(_mode) );
 		}
 
@@ -6540,13 +6540,13 @@ namespace bgfx { namespace gl
 		{
 			m_currentProgramObj = &_program;
 			m_uniformStateCache.saveCurrentProgram(_program.m_id);
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowProgram == _program.m_id)
 			{
 				return;
 			}
 			m_shadowProgram = _program.m_id;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glUseProgram(_program.m_id) );
 		}
 
@@ -6558,13 +6558,13 @@ namespace bgfx { namespace gl
 				m_currentProgramObj = NULL;
 			}
 			m_uniformStateCache.saveCurrentProgram(program);
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_shadowProgram == program)
 			{
 				return;
 			}
 			m_shadowProgram = program;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			GL_CHECK(glUseProgram(program) );
 		}
 
@@ -6572,7 +6572,7 @@ namespace bgfx { namespace gl
 		// already set to a shader program
 		void setUniform1i(uint32_t loc, int value)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (NULL != m_currentProgramObj
 			&&  m_currentProgramObj->m_id == m_shadowProgram)
 			{
@@ -6582,7 +6582,7 @@ namespace bgfx { namespace gl
 				}
 				return;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_uniformStateCache.updateUniformCache(loc, value) )
 			{
 				GL_CHECK(glUniform1i(loc, value) );
@@ -6591,7 +6591,7 @@ namespace bgfx { namespace gl
 
 		void setUniform1iv(uint32_t loc, int num, const int *data)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (NULL != m_currentProgramObj
 			&&  m_currentProgramObj->m_id == m_shadowProgram)
 			{
@@ -6601,7 +6601,7 @@ namespace bgfx { namespace gl
 				}
 				return;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			bool changed = false;
 			for(int i = 0; i < num; ++i)
 			{
@@ -6619,7 +6619,7 @@ namespace bgfx { namespace gl
 		void setUniform4f(uint32_t loc, float x, float y, float z, float w)
 		{
 			UniformStateCache::f4 f; f.val[0] = x; f.val[1] = y; f.val[2] = z; f.val[3] = w;
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (NULL != m_currentProgramObj
 			&&  m_currentProgramObj->m_id == m_shadowProgram)
 			{
@@ -6629,7 +6629,7 @@ namespace bgfx { namespace gl
 				}
 				return;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			if (m_uniformStateCache.updateUniformCache(loc, f) )
 			{
 				GL_CHECK(glUniform4f(loc, x, y, z, w) );
@@ -6638,7 +6638,7 @@ namespace bgfx { namespace gl
 
 		void setUniform4fv(uint32_t loc, int num, const float *data)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (NULL != m_currentProgramObj
 			&&  m_currentProgramObj->m_id == m_shadowProgram)
 			{
@@ -6648,7 +6648,7 @@ namespace bgfx { namespace gl
 				}
 				return;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			bool changed = false;
 			for(int i = 0; i < num; ++i)
 			{
@@ -6665,7 +6665,7 @@ namespace bgfx { namespace gl
 
 		void setUniformMatrix3fv(uint32_t loc, int num, GLboolean transpose, const float *data)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (NULL != m_currentProgramObj
 			&&  m_currentProgramObj->m_id == m_shadowProgram
 			&&  GL_FALSE == transpose)
@@ -6676,7 +6676,7 @@ namespace bgfx { namespace gl
 				}
 				return;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			bool changed = false;
 			for(int i = 0; i < num; ++i)
 			{
@@ -6693,7 +6693,7 @@ namespace bgfx { namespace gl
 
 		void setUniformMatrix4fv(uint32_t loc, int num, GLboolean transpose, const float *data)
 		{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (NULL != m_currentProgramObj
 			&&  m_currentProgramObj->m_id == m_shadowProgram
 			&&  GL_FALSE == transpose)
@@ -6704,7 +6704,7 @@ namespace bgfx { namespace gl
 				}
 				return;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			bool changed = false;
 			for(int i = 0; i < num; ++i)
 			{
@@ -6811,7 +6811,7 @@ namespace bgfx { namespace gl
 		DamageRect m_swapChainDamageRects[kMaxSwapChainDamageRects];
 		uint16_t m_numSwapChainDamageRects;
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		struct ShadowViewport
 		{
 			int32_t x = 0;
@@ -6863,7 +6863,7 @@ namespace bgfx { namespace gl
 
 		PersistentBufferRingGL m_transientVbRing;
 		PersistentBufferRingGL m_transientIbRing;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 	};
 
 	RendererContextGL* s_renderGL;
@@ -7142,9 +7142,9 @@ namespace bgfx { namespace gl
 		m_id           = glCreateProgram();
 		m_fragDataMask = _fsh.m_fragDataMask;
 		m_pointSize    = _vsh.m_pointSize;
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		resetUniformCache();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		BX_TRACE("Program create: GL%d: GL%d, GL%d", m_id, _vsh.m_id, _fsh.m_id);
 
 		const uint64_t id = (uint64_t(_vsh.m_hash)<<32) | _fsh.m_hash;
@@ -7225,9 +7225,9 @@ namespace bgfx { namespace gl
 			GL_CHECK(glDeleteProgram(m_id) );
 			m_id = 0;
 		}
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		resetUniformCache();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 	}
 
 	void ProgramGL::addUserUniform(const char* _name, uint8_t _type, uint16_t _num, uint32_t _loc, GLenum _samplerTarget)
@@ -7304,9 +7304,9 @@ namespace bgfx { namespace gl
 
 	void ProgramGL::init()
 	{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		resetUniformCache();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		GLint activeAttribs  = 0;
 		GLint activeUniforms = 0;
 		GLint activeBuffers  = 0;
@@ -7801,7 +7801,7 @@ namespace bgfx { namespace gl
 	{
 		BX_ASSERT(0 != m_id, "Updating invalid index buffer.");
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (s_renderGL->m_dsaSupport)
 		{
 			if (_discard)
@@ -7818,7 +7818,7 @@ namespace bgfx { namespace gl
 			GL_CHECK(glNamedBufferSubData(m_id, _offset, _size, _data) );
 			return;
 		}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		if (_discard)
 		{
@@ -7850,7 +7850,7 @@ namespace bgfx { namespace gl
 	{
 		BX_ASSERT(0 != m_id, "Updating invalid vertex buffer.");
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (s_renderGL->m_dsaSupport)
 		{
 			if (_discard)
@@ -7867,7 +7867,7 @@ namespace bgfx { namespace gl
 			GL_CHECK(glNamedBufferSubData(m_id, _offset, _size, _data) );
 			return;
 		}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		if (_discard)
 		{
@@ -8673,19 +8673,19 @@ namespace bgfx { namespace gl
 		uint32_t srcPitch  = UINT16_MAX == _pitch ? rectPitch : _pitch;
 
 		const bool useDsaTex2d = false
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			|| (s_renderGL->m_dsaSupport
 				&& GL_TEXTURE_2D == m_target
 				&& !compressed)
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			;
 
 		if (!useDsaTex2d)
 		{
 			GL_CHECK(glBindTexture(m_target, m_id) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			s_renderGL->invalidateShadowTexture();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 		GL_CHECK(glPixelStorei(GL_UNPACK_ALIGNMENT, 1) );
 
@@ -10051,7 +10051,7 @@ namespace bgfx { namespace gl
 		}
 
 		s_renderGL->setScissorEnabledCached(false);
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (s_renderGL->m_dsaSupport)
 		{
 			GL_CHECK(glBlitNamedFramebuffer(
@@ -10070,7 +10070,7 @@ namespace bgfx { namespace gl
 				) );
 			return;
 		}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		s_renderGL->bindFramebufferCached(GL_READ_FRAMEBUFFER, m_fbo[0]);
 		s_renderGL->bindFramebufferCached(GL_DRAW_FRAMEBUFFER, m_fbo[1]);
 		GL_CHECK(glBlitFramebuffer(
@@ -10106,7 +10106,7 @@ namespace bgfx { namespace gl
 		else
 		{
 			s_renderGL->setScissorEnabledCached(false);
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			if (s_renderGL->m_dsaSupport)
 			{
 				GL_CHECK(glBlitNamedFramebuffer(
@@ -10126,7 +10126,7 @@ namespace bgfx { namespace gl
 				s_renderGL->bindFramebufferCached(GL_FRAMEBUFFER, 0);
 				return;
 			}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			s_renderGL->bindFramebufferCached(GL_READ_FRAMEBUFFER, m_fbo[0]);
 			s_renderGL->bindFramebufferCached(GL_DRAW_FRAMEBUFFER, 0);
 			GL_CHECK(glBlitFramebuffer(
@@ -10271,7 +10271,7 @@ namespace bgfx { namespace gl
 					else if (!writeOnly)
 					{
 						s_renderGL->setScissorEnabledCached(false);
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 						if (s_renderGL->m_dsaSupport)
 						{
 							GL_CHECK(glBlitNamedFramebuffer(
@@ -10290,7 +10290,7 @@ namespace bgfx { namespace gl
 								) );
 						}
 						else
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 						{
 							s_renderGL->bindFramebufferCached(GL_READ_FRAMEBUFFER, m_fbo[0]);
 							s_renderGL->bindFramebufferCached(GL_DRAW_FRAMEBUFFER, m_fbo[1]);
@@ -10443,14 +10443,14 @@ namespace bgfx { namespace gl
 			return;
 		}
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (s_renderGL->m_dsaSupport
 		&&  NULL != glInvalidateNamedFramebufferData)
 		{
 			GL_CHECK(glInvalidateNamedFramebufferData(m_fbo[0], idx, buffers) );
 			return;
 		}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		s_renderGL->bindFramebufferCached(GL_FRAMEBUFFER, m_fbo[0]);
 		GL_CHECK(glInvalidateFramebuffer(GL_FRAMEBUFFER, idx, buffers) );
@@ -10585,7 +10585,7 @@ namespace bgfx { namespace gl
 			) );
 
 		GL_CHECK(glDisable(GL_SCISSOR_TEST) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (s_renderGL->m_dsaSupport)
 		{
 			GL_CHECK(glBlitNamedFramebuffer(
@@ -10604,7 +10604,7 @@ namespace bgfx { namespace gl
 				) );
 		}
 		else
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		{
 			GL_CHECK(glBlitFramebuffer(
 				  _bi.m_srcX
@@ -10622,10 +10622,10 @@ namespace bgfx { namespace gl
 
 		GL_CHECK(glDeleteFramebuffers(BX_COUNTOF(fbo), fbo) );
 		GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, _currentFbo) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		s_renderGL->invalidateShadowFbo();
 		s_renderGL->setScissorEnabledCached(false);
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		return true;
 	}
@@ -10658,7 +10658,7 @@ namespace bgfx { namespace gl
 			) );
 
 		GL_CHECK(glDisable(GL_SCISSOR_TEST) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (s_renderGL->m_dsaSupport)
 		{
 			GL_CHECK(glBlitNamedFramebuffer(
@@ -10677,7 +10677,7 @@ namespace bgfx { namespace gl
 				) );
 		}
 		else
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		{
 			GL_CHECK(glBlitFramebuffer(
 				  0
@@ -10695,10 +10695,10 @@ namespace bgfx { namespace gl
 
 		GL_CHECK(glDeleteFramebuffers(BX_COUNTOF(fbo), fbo) );
 		GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, _currentFbo) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		s_renderGL->invalidateShadowFbo();
 		s_renderGL->setScissorEnabledCached(false);
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 	}
 
 	static bool blitCompressed2D(
@@ -10961,18 +10961,18 @@ namespace bgfx { namespace gl
 		GL_CHECK(glPixelStorei(GL_UNPACK_ALIGNMENT, 1) );
 		const bimg::TextureFormat::Enum format = bimg::TextureFormat::Enum(_dst.m_textureFormat);
 		const bool useDsaTex2d = false
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			|| (s_renderGL->m_dsaSupport
 				&& GL_TEXTURE_2D == _dst.m_target
 				&& !bimg::isCompressed(format) )
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 			;
 		if (!useDsaTex2d)
 		{
 			GL_CHECK(glBindTexture(_dst.m_target, _dst.m_id) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 			s_renderGL->invalidateShadowTexture();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 		}
 
 		if (bimg::isCompressed(format) )
@@ -11388,10 +11388,10 @@ namespace bgfx { namespace gl
 
 		GL_CHECK(glDeleteFramebuffers(1, &fbo) );
 		GL_CHECK(glBindFramebuffer(GL_FRAMEBUFFER, m_currentFbo) );
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		invalidateShadowFbo();
 		invalidateShadowTexture();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 	}
 
 	void RendererContextGL::submitBlit(BlitState& _bs, uint16_t _view)
@@ -11548,9 +11548,9 @@ namespace bgfx { namespace gl
 
 		BGFX_GL_PROFILER_BEGIN_LITERAL("rendererSubmit", kColorView);
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		invalidateShadowState();
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		if (0 != m_vao)
 		{
@@ -11573,13 +11573,13 @@ namespace bgfx { namespace gl
 			frameQueryIdx = m_gpuTimer.begin(kTimerResultFrame, _render->m_frameNum);
 		}
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (m_persistentRingSupport)
 		{
 			m_transientIbRing.beginFrame();
 			m_transientVbRing.beginFrame();
 		}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		if (0 < _render->m_iboffset)
 		{
@@ -11589,13 +11589,13 @@ namespace bgfx { namespace gl
 			{
 				if (0 < chunk.m_offset)
 				{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 					if (m_persistentRingSupport
 					&&  m_transientIbRing.upload(chunk.m_handle, chunk.m_data, chunk.m_offset, m_bufferStorageProc) )
 					{
 						continue;
 					}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 					m_indexBuffers[chunk.m_handle].update(0, chunk.m_offset, chunk.m_data, true);
 				}
 			}
@@ -11609,13 +11609,13 @@ namespace bgfx { namespace gl
 			{
 				if (0 < chunk.m_offset)
 				{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 					if (m_persistentRingSupport
 					&&  m_transientVbRing.upload(chunk.m_handle, chunk.m_data, chunk.m_offset, m_bufferStorageProc) )
 					{
 						continue;
 					}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 					m_vertexBuffers[chunk.m_handle].update(0, chunk.m_offset, chunk.m_data, true);
 				}
 			}
@@ -12047,11 +12047,11 @@ namespace bgfx { namespace gl
 					}
 				}
 
-#if BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#if BGFX_CONFIG_LOCAL_READ_BARRIER
 				const uint64_t newFlags   = (draw.m_stateFlags & stateMask & ~BGFX_STATE_LOCAL_READ_BARRIER) ^ ndcFrontCcw;
 #else
 				const uint64_t newFlags   = (draw.m_stateFlags & stateMask) ^ ndcFrontCcw;
-#endif // BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#endif // BGFX_CONFIG_LOCAL_READ_BARRIER
 				const uint32_t sampleMask = renderView->m_sampleMask & draw.m_sampleMask;
 				uint64_t changedFlags     = currentState.m_stateFlags ^ newFlags;
 				currentState.m_stateFlags = newFlags;
@@ -12422,9 +12422,9 @@ namespace bgfx { namespace gl
 							{
 								if (enabled)
 								{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 									m_shadowBlend.valid = false;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 									GL_CHECK(glEnablei(GL_BLEND, 0) );
 									GL_CHECK(glBlendFuncSeparatei(0
 										, s_blendFactor[srcRGB].m_rgb
@@ -12439,9 +12439,9 @@ namespace bgfx { namespace gl
 								}
 								else
 								{
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 									m_shadowBlend.valid = false;
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 									GL_CHECK(glDisablei(GL_BLEND, 0) );
 								}
 
@@ -12682,14 +12682,14 @@ namespace bgfx { namespace gl
 						if (isValid(draw.m_indexBuffer) )
 						{
 							GLuint ibId = m_indexBuffers[draw.m_indexBuffer.idx].m_id;
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 							GLuint ringBuf = 0;
 							if (m_persistentRingSupport
 							&&  m_transientIbRing.lookup(draw.m_indexBuffer.idx, ringBuf, ibRingByteOffset) )
 							{
 								ibId = ringBuf;
 							}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 							if (currentState.m_indexBuffer.idx != draw.m_indexBuffer.idx)
 							{
 								currentState.m_indexBuffer = draw.m_indexBuffer;
@@ -12735,14 +12735,14 @@ namespace bgfx { namespace gl
 											: vb.m_layoutHandle.idx;
 										GLuint vbId = vb.m_id;
 										uint32_t vbByteOffset = 0;
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 										GLuint ringBuf = 0;
 										if (m_persistentRingSupport
 										&&  m_transientVbRing.lookup(draw.m_stream[idx].m_handle.idx, ringBuf, vbByteOffset) )
 										{
 											vbId = ringBuf;
 										}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 										GL_CHECK(glBindBuffer(GL_ARRAY_BUFFER, vbId) );
 										program.bindAttributes(m_vertexLayouts[decl], draw.m_stream[idx].m_startVertex, idx == lastStream, vbByteOffset);
 									}
@@ -12752,14 +12752,14 @@ namespace bgfx { namespace gl
 								{
 									GLuint instId = m_vertexBuffers[draw.m_instanceDataBuffer.idx].m_id;
 									uint32_t instByteOffset = 0;
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 									GLuint ringBuf = 0;
 									if (m_persistentRingSupport
 									&&  m_transientVbRing.lookup(draw.m_instanceDataBuffer.idx, ringBuf, instByteOffset) )
 									{
 										instId = ringBuf;
 									}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 									GL_CHECK(glBindBuffer(GL_ARRAY_BUFFER, instId) );
 									program.bindInstanceData(draw.m_instanceDataStride, instByteOffset + draw.m_instanceDataOffset);
 								}
@@ -12798,7 +12798,7 @@ namespace bgfx { namespace gl
 							m_occlusionQuery.begin(_render, draw.m_occlusionQuery);
 						}
 
-#if BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#if BGFX_CONFIG_LOCAL_READ_BARRIER
 						if (0 != (draw.m_stateFlags & BGFX_STATE_LOCAL_READ_BARRIER) )
 						{
 							if (m_localReadNonCoherent)
@@ -12810,7 +12810,7 @@ namespace bgfx { namespace gl
 								GL_CHECK(glTextureBarrier() );
 							}
 						}
-#endif // BGFX_CONFIG_REFLET_LOCAL_READ_BARRIER
+#endif // BGFX_CONFIG_LOCAL_READ_BARRIER
 
 						if (isValid(draw.m_indirectBuffer) )
 						{
@@ -13250,13 +13250,13 @@ namespace bgfx { namespace gl
 			dbgTextSubmit(this, _textVideoMemBlitter, _render->m_textVideoMem, _render->m_debugFrameBuffer, _render->m_debugTextScale);
 		}
 
-#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#if BGFX_CONFIG_GL_FAST_SUBMIT
 		if (m_persistentRingSupport)
 		{
 			m_transientIbRing.endFrame();
 			m_transientVbRing.endFrame();
 		}
-#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+#endif // BGFX_CONFIG_GL_FAST_SUBMIT
 
 		if (0 != m_vao)
 		{
