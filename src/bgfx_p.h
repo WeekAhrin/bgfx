@@ -7677,7 +7677,20 @@ namespace bgfx
 				return BGFX_INVALID_HANDLE;
 			}
 
-			const uint32_t shaderHash = bx::hash<bx::HashMurmur2A>(_mem->data, _mem->size);
+			const uint8_t numSpec = (NULL != _constants && _numConstants > 0)
+				? bx::min<uint8_t>(_numConstants, RendererContextI::kMaxSpecializationConstants)
+				: 0
+				;
+
+			bx::HashMurmur2A shaderHasher;
+			shaderHasher.begin();
+			shaderHasher.add(_mem->data, _mem->size);
+			if (numSpec > 0)
+			{
+				shaderHasher.add(numSpec);
+				shaderHasher.add(_constants, uint32_t(numSpec * sizeof(SpecializationConstant) ) );
+			}
+			const uint32_t shaderHash = shaderHasher.end();
 			const uint16_t idx = m_shaderHashMap.find(shaderHash);
 			if (kInvalidHandle != idx)
 			{
@@ -7818,11 +7831,6 @@ namespace bgfx
 				sr.m_uniforms = (UniformHandle*)bx::allocPtr(g_allocatorBlk, size);
 				bx::memCopy(sr.m_uniforms, uniforms, size);
 			}
-
-			const uint8_t numSpec = (NULL != _constants && _numConstants > 0)
-				? bx::min<uint8_t>(_numConstants, RendererContextI::kMaxSpecializationConstants)
-				: 0
-				;
 
 			CommandBuffer& cmdbuf = getCommandBuffer(CommandBuffer::CreateShader);
 			cmdbuf.write(handle);
