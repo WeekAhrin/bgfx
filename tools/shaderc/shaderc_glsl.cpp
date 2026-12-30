@@ -234,15 +234,37 @@ namespace bgfx { namespace glsl
 
 			spirv_cross::CompilerGLSL compiler(spirv.getPtr(), spirv.getCount() );
 
+			spirv_cross::ShaderResources resources = compiler.get_shader_resources();
+
+			const bool usesSubpassInputs = !resources.subpass_inputs.empty();
+			const bool usesExtFbFetch = false
+				|| !bx::strFind(_code, "GL_EXT_shader_framebuffer_fetch").isEmpty()
+				;
+			const bool usesArmFbFetch = false
+				|| !bx::strFind(_code, "GL_ARM_shader_framebuffer_fetch").isEmpty()
+				;
+
+			uint32_t targetVersion = version;
+			if (usesSubpassInputs)
+			{
+				targetVersion = es
+					? bx::max<uint32_t>(targetVersion, 300)
+					: bx::max<uint32_t>(targetVersion, 430)
+					;
+				for (const spirv_cross::Resource& resource : resources.subpass_inputs)
+				{
+					const uint32_t attachmentIdx = compiler.get_decoration(resource.id, spv::DecorationInputAttachmentIndex);
+					compiler.remap_ext_framebuffer_fetch(attachmentIdx, attachmentIdx, true);
+				}
+			}
+
 			spirv_cross::CompilerGLSL::Options compilerOptions = compiler.get_common_options();
-			compilerOptions.version                            = version;
+			compilerOptions.version                            = targetVersion;
 			compilerOptions.es                                 = es;
 			compilerOptions.vulkan_semantics                   = false;
 			compilerOptions.enable_420pack_extension           = false;
 			compilerOptions.emit_uniform_buffer_as_plain_uniforms = true;
 			compiler.set_common_options(compilerOptions);
-
-			spirv_cross::ShaderResources resources = compiler.get_shader_resources();
 
 			for (const spirv_cross::Resource& resource : resources.gl_plain_uniforms)
 			{
@@ -308,6 +330,43 @@ namespace bgfx { namespace glsl
 				source.set(eol.isEmpty() ? source.getTerm() : eol.getPtr()+1, source.getTerm() );
 			}
 
+			bx::StringBuilder finalSource;
+			if (usesExtFbFetch
+			&&  bx::strFind(source, "GL_EXT_shader_framebuffer_fetch").isEmpty() )
+			{
+				bx::LineReader extReader(_code);
+				while (!extReader.isDone() )
+				{
+					const bx::StringView line = extReader.next();
+					if (!bx::strFind(line, "GL_EXT_shader_framebuffer_fetch").isEmpty()
+					&&  !bx::strFind(line, "#extension").isEmpty() )
+					{
+						finalSource.add(line);
+						finalSource.add("\n");
+					}
+				}
+			}
+			if (usesArmFbFetch
+			&&  bx::strFind(source, "GL_ARM_shader_framebuffer_fetch").isEmpty() )
+			{
+				bx::LineReader extReader(_code);
+				while (!extReader.isDone() )
+				{
+					const bx::StringView line = extReader.next();
+					if (!bx::strFind(line, "GL_ARM_shader_framebuffer_fetch").isEmpty()
+					&&  !bx::strFind(line, "#extension").isEmpty() )
+					{
+						finalSource.add(line);
+						finalSource.add("\n");
+					}
+				}
+			}
+			if (!finalSource.getView().isEmpty() )
+			{
+				finalSource.add(source);
+				source = finalSource.getView();
+			}
+
 			UniformArray uniforms;
 			bool validUniforms = true;
 
@@ -370,6 +429,21 @@ namespace bgfx { namespace glsl
 				un.num          = 1;
 				un.regIndex     = 0;
 				un.regCount     = 1;
+				un.texDimension = spirvDimToTextureDimensionId(uint32_t(type.image.dim), type.image.arrayed, type.image.ms);
+
+				uniforms.add(un);
+			}
+
+			for (const spirv_cross::Resource& resource : resources.subpass_inputs)
+			{
+				const spirv_cross::SPIRType& type = compiler.get_type(resource.type_id);
+
+				Uniform un;
+				un.name         = bx::String(toStringView(compiler.get_name(resource.id) ) );
+				un.type         = UniformType::Enum(kUniformInputAttachmentBit | kUniformSamplerBit | UniformType::Sampler);
+				un.num          = 0;
+				un.regIndex     = 0;
+				un.regCount     = 0;
 				un.texDimension = spirvDimToTextureDimensionId(uint32_t(type.image.dim), type.image.arrayed, type.image.ms);
 
 				uniforms.add(un);

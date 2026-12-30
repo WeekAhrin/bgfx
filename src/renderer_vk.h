@@ -271,6 +271,44 @@
 			VK_IMPORT_DEVICE_FUNC(true, vkUpdateVideoSessionParametersKHR);           \
 			/* VK_KHR_video_decode_queue */                                           \
 			VK_IMPORT_DEVICE_FUNC(true, vkCmdDecodeVideoKHR);                         \
+			/* VK_KHR_dynamic_rendering / 1.3 core */                                 \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdBeginRendering);                         \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdEndRendering);                           \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdBeginRenderingKHR);                      \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdEndRenderingKHR);                        \
+			/* VK_KHR_synchronization2 / 1.3 core */                                  \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdPipelineBarrier2);                       \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdPipelineBarrier2KHR);                    \
+			/* VK_KHR_dynamic_rendering_local_read */                                 \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetRenderingAttachmentLocationsKHR);     \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetRenderingInputAttachmentIndicesKHR);  \
+			/* VK_KHR_push_descriptor */                                              \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdPushDescriptorSetKHR);                   \
+			/* VK_EXT_extended_dynamic_state / 1.3 core */                            \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetCullMode);                            \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetFrontFace);                           \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetPrimitiveTopology);                   \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetDepthTestEnable);                     \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetDepthWriteEnable);                    \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetDepthCompareOp);                      \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetStencilTestEnable);                   \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetStencilOp);                           \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetCullModeEXT);                         \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetFrontFaceEXT);                        \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetPrimitiveTopologyEXT);                \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetDepthTestEnableEXT);                  \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetDepthWriteEnableEXT);                 \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetDepthCompareOpEXT);                   \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetStencilTestEnableEXT);                \
+			VK_IMPORT_DEVICE_FUNC(true, vkCmdSetStencilOpEXT);                        \
+			/* VK_KHR_timeline_semaphore / 1.2 core */                                \
+			VK_IMPORT_DEVICE_FUNC(true, vkGetSemaphoreCounterValue);                  \
+			VK_IMPORT_DEVICE_FUNC(true, vkGetSemaphoreCounterValueKHR);               \
+			VK_IMPORT_DEVICE_FUNC(true, vkSignalSemaphore);                           \
+			VK_IMPORT_DEVICE_FUNC(true, vkSignalSemaphoreKHR);                        \
+			VK_IMPORT_DEVICE_FUNC(true, vkWaitSemaphoresKHR);                         \
+			/* VK_EXT_present_wait */                                                 \
+			VK_IMPORT_DEVICE_FUNC(true, vkWaitForPresentKHR);                         \
 			VK_IMPORT_DEVICE_PLATFORM
 
 #define VK_DESTROY                                \
@@ -575,6 +613,11 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_copyEpoch(0)
 			, m_copyBegin(0)
 			, m_copyEnd(0)
+#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+			, m_rebarMapped(false)
+			, m_rebarCoherent(false)
+			, m_rebarData(NULL)
+#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
 		{
 		}
 
@@ -591,6 +634,11 @@ VK_DESTROY_FUNC(DescriptorSet);
 		uint32_t m_copyEpoch;
 		uint32_t m_copyBegin;
 		uint32_t m_copyEnd;
+#if BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
+		bool m_rebarMapped;
+		bool m_rebarCoherent;
+		uint8_t* m_rebarData;
+#endif // BGFX_CONFIG_REFLET_VK_REBAR_UPLOAD
 	};
 
 	typedef BufferVK IndexBufferVK;
@@ -615,6 +663,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 			Buffer,
 			Image,
 			Sampler,
+			InputAttachment,
 
 			Count
 		};
@@ -640,12 +689,17 @@ VK_DESTROY_FUNC(DescriptorSet);
 		ShaderVK()
 			: m_module(VK_NULL_HANDLE)
 			, m_constantBuffer(NULL)
+			, m_pushConstantBuffer(NULL)
 			, m_hash(0)
 			, m_numUniforms(0)
+			, m_size(0)
+			, m_pushConstantSize(0)
+			, m_pushConstantStage(0)
 			, m_numPredefined(0)
 			, m_uniformBinding(0)
 			, m_numBindings(0)
 			, m_oldBindingModel(false)
+			, m_usesBindless(false)
 		{
 		}
 
@@ -654,6 +708,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 
 		VkShaderModule m_module;
 		UniformBuffer* m_constantBuffer;
+		UniformBuffer* m_pushConstantBuffer;
 
 		PredefinedUniform m_predefined[PredefinedUniform::Count];
 		uint16_t m_attrMask[Attrib::Count];
@@ -662,6 +717,8 @@ VK_DESTROY_FUNC(DescriptorSet);
 		uint32_t m_hash;
 		uint16_t m_numUniforms;
 		uint16_t m_size;
+		uint16_t m_pushConstantSize;
+		VkShaderStageFlags m_pushConstantStage;
 		uint8_t m_numPredefined;
 		uint8_t m_numAttrs;
 		uint8_t m_instanceLocation[BGFX_CONFIG_MAX_INSTANCE_DATA_COUNT];
@@ -676,6 +733,7 @@ VK_DESTROY_FUNC(DescriptorSet);
 		VkDescriptorSetLayoutBinding m_bindings[2 * BGFX_CONFIG_MAX_TEXTURE_SAMPLERS + 1];
 
 		bool m_oldBindingModel;
+		bool m_usesBindless;
 	};
 
 	struct PipelineRequestVK
@@ -709,6 +767,10 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_fsh(NULL)
 			, m_descriptorSetLayout(VK_NULL_HANDLE)
 			, m_pipelineLayout(VK_NULL_HANDLE)
+			, m_pushConstantSize(0)
+			, m_pushConstantStage(0)
+			, m_pushDescriptors(false)
+			, m_usesBindless(false)
 		{
 		}
 
@@ -729,6 +791,10 @@ VK_DESTROY_FUNC(DescriptorSet);
 
 		VkDescriptorSetLayout m_descriptorSetLayout;
 		VkPipelineLayout m_pipelineLayout;
+		uint16_t m_pushConstantSize;
+		VkShaderStageFlags m_pushConstantStage;
+		bool m_pushDescriptors;
+		bool m_usesBindless;
 	};
 
 	struct TimerQueryVK
@@ -947,6 +1013,9 @@ VK_DESTROY_FUNC(DescriptorSet);
 			, m_depthStencilFormat(VK_FORMAT_UNDEFINED)
 			, m_depthStencilAspect(0)
 			, m_backBufferColorMsaaImageView(VK_NULL_HANDLE)
+			, m_numDamageRects(0)
+			, m_presentWaitId(0)
+			, m_lastSubmittedPresentId(0)
 		{
 		}
 
@@ -1028,6 +1097,11 @@ VK_DESTROY_FUNC(DescriptorSet);
 
 		bool m_supportsReadback;
 		bool m_supportsManualResolve;
+
+		DamageRect m_damageRects[kMaxSwapChainDamageRects];
+		uint16_t   m_numDamageRects;
+		uint64_t   m_presentWaitId;
+		uint64_t   m_lastSubmittedPresentId;
 	};
 
 	struct FrameBufferVK
@@ -1067,6 +1141,9 @@ VK_DESTROY_FUNC(DescriptorSet);
 		VkRenderPass getRenderPass(uint16_t _clearFlags, uint16_t _resolve = 0) const;
 
 		VkFramebuffer getFramebuffer(uint16_t _resolve);
+#if BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
+		VkImageView getResolveImageView(uint8_t _idx);
+#endif // BGFX_CONFIG_REFLET_VK_DYNAMIC_RENDERING
 
 		void resolve();
 
@@ -1120,11 +1197,15 @@ VK_DESTROY_FUNC(DescriptorSet);
 	struct CommandQueueVK
 	{
 		CommandQueueVK()
+			: m_useTimelineSemaphore(false)
+			, m_timelineSemaphore(VK_NULL_HANDLE)
+			, m_timelineValue(0)
 		{
 			setAllocatorHandle(m_release, g_allocatorHandle);
 			setAllocatorHandle(m_recycleAllocs, g_allocatorHandle);
 			setAllocatorHandle(m_transientStaging, g_allocatorHandle);
 			setAllocatorHandle(m_releaseCallback, g_allocatorHandle);
+			bx::memSet(m_commandListTimelineValue, 0, sizeof(m_commandListTimelineValue) );
 		}
 
 		VkResult init(uint32_t _queueFamily, VkQueue _queue);
@@ -1158,6 +1239,10 @@ VK_DESTROY_FUNC(DescriptorSet);
 		VkFence m_completedFence;
 
 		uint64_t m_submitted;
+		bool m_useTimelineSemaphore;
+		VkSemaphore m_timelineSemaphore;
+		uint64_t m_timelineValue;
+		uint64_t m_commandListTimelineValue[BGFX_CONFIG_MAX_FRAME_LATENCY];
 
 		struct CommandList
 		{
@@ -1193,6 +1278,9 @@ VK_DESTROY_FUNC(DescriptorSet);
 		bx::ArrayT<Callback> m_releaseCallback[BGFX_CONFIG_MAX_FRAME_LATENCY];
 		using ExternalTextureArray = bx::ArrayT<TextureHandle>;
 		ExternalTextureArray m_external{g_allocatorHandle};
+#if BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
+		bool m_needsFullEndBarrier = false;
+#endif // BGFX_CONFIG_REFLET_VK_FAST_SUBMIT
 
 	private:
 		template<typename Ty>

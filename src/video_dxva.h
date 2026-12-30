@@ -13,6 +13,7 @@ namespace bgfx
 {
 	static constexpr uint32_t kDxvaBitstreamPadding = 128;
 
+#if BGFX_CONFIG_VIDEO_H264
 	struct DxvaH264Picture
 	{
 		DXVA_PicParams_H264 pp;
@@ -112,7 +113,9 @@ namespace bgfx
 			bx::memSet(&_out.qm, 16, sizeof(_out.qm) );
 		}
 	}
+#endif // BGFX_CONFIG_VIDEO_H264
 
+#if BGFX_CONFIG_VIDEO_H265
 	struct DxvaHevcPicture
 	{
 		DXVA_PicParams_HEVC pp;
@@ -305,7 +308,9 @@ namespace bgfx
 			}
 		}
 	}
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 	template <typename PictureT>
 	inline uint32_t getDxvaBitstreamSize(const PictureT& _pic)
 	{
@@ -347,7 +352,9 @@ namespace bgfx
 		bx::memSet(&_dst[offset], 0, padded - offset);
 		_sliceCtl[_pic.numSlices - 1].SliceBytesInBuffer += padded - offset;
 	}
+#endif // BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 	struct DxvaAv1Picture
 	{
 		DXVA_PicParams_AV1 pp;
@@ -637,7 +644,9 @@ namespace bgfx
 		const uint32_t padded = bx::alignUp(offset, kDxvaBitstreamPadding);
 		bx::memSet(&_dst[offset], 0, padded - offset);
 	}
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 	struct DxvaVp9Picture
 	{
 		DXVA_PicParams_VP9   pp;
@@ -769,6 +778,7 @@ namespace bgfx
 		bx::memCopy(_dst, &_au[_frame.offset], _frame.size);
 		bx::memSet(&_dst[_frame.size], 0, padded - _frame.size);
 	}
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 } // namespace bgfx
 

@@ -1196,6 +1196,114 @@ WL_EGL_IMPORT
 		}
 	}
 
+	typedef EGLBoolean (EGLAPIENTRYP PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC)(EGLDisplay dpy, EGLSurface surface, EGLint* rects, EGLint n_rects);
+
+	bool eglSwapBuffersWithDamage(
+		  GlContext& _ctx
+		, SwapChainGL* _swapChain
+		, bool _vsync
+		, const DamageRect* _rects
+		, uint16_t _num
+		, uint32_t _fbWidth
+		, uint32_t _fbHeight
+		)
+	{
+		_ctx.makeCurrent(_swapChain);
+
+		EGLSurface surface = EGL_NO_SURFACE;
+		if (NULL == _swapChain)
+		{
+			surface = _ctx.m_surface;
+		}
+		else
+		{
+			const int swapInterval = _vsync ? _ctx.m_swapInterval : 0;
+
+			if (swapInterval != _swapChain->m_swapInterval)
+			{
+				_swapChain->m_swapInterval = swapInterval;
+				eglSwapInterval(_ctx.m_display, swapInterval);
+			}
+
+			surface = _swapChain->m_surface;
+		}
+
+		if (NULL == _ctx.m_display
+		||  EGL_NO_SURFACE == surface)
+		{
+			return false;
+		}
+
+		static EGLDisplay s_damageDisplay = EGL_NO_DISPLAY;
+		static PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC s_swapWithDamage = NULL;
+
+		if (s_damageDisplay != _ctx.m_display)
+		{
+			s_damageDisplay = _ctx.m_display;
+			s_swapWithDamage = NULL;
+
+			const char* extensions = eglQueryString(_ctx.m_display, EGL_EXTENSIONS);
+			if (NULL != extensions)
+			{
+				if (!bx::findIdentifierMatch(extensions, "EGL_KHR_swap_buffers_with_damage").isEmpty() )
+				{
+					s_swapWithDamage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC>(
+						eglGetProcAddress("eglSwapBuffersWithDamageKHR")
+						);
+				}
+
+				if (NULL == s_swapWithDamage
+				&&  !bx::findIdentifierMatch(extensions, "EGL_EXT_swap_buffers_with_damage").isEmpty() )
+				{
+					s_swapWithDamage = reinterpret_cast<PFNEGLSWAPBUFFERSWITHDAMAGE_REFLET_PROC>(
+						eglGetProcAddress("eglSwapBuffersWithDamageEXT")
+						);
+				}
+			}
+		}
+
+		if (NULL != s_swapWithDamage
+		&&  NULL != _rects
+		&&  0 < _num
+		&&  0 < _fbWidth
+		&&  0 < _fbHeight)
+		{
+			EGLint eglRects[kMaxSwapChainDamageRects * 4];
+			EGLint numRects = 0;
+			const uint32_t maxRects = bx::min<uint32_t>(_num, kMaxSwapChainDamageRects);
+
+			for (uint32_t ii = 0; ii < maxRects; ++ii)
+			{
+				const int32_t x    = bx::clamp<int32_t>(_rects[ii].x, 0, int32_t(_fbWidth) );
+				const int32_t yTop = bx::clamp<int32_t>(_rects[ii].y, 0, int32_t(_fbHeight) );
+				const int32_t w    = bx::min<int32_t>(_rects[ii].width,  int32_t(_fbWidth)  - x);
+				const int32_t h    = bx::min<int32_t>(_rects[ii].height, int32_t(_fbHeight) - yTop);
+
+				if (w <= 0
+				||  h <= 0)
+				{
+					continue;
+				}
+
+				const int32_t yBottom = int32_t(_fbHeight) - (yTop + h);
+				eglRects[numRects * 4 + 0] = EGLint(x);
+				eglRects[numRects * 4 + 1] = EGLint(yBottom);
+				eglRects[numRects * 4 + 2] = EGLint(w);
+				eglRects[numRects * 4 + 3] = EGLint(h);
+				++numRects;
+			}
+
+			if (numRects > 0
+			&&  EGL_TRUE == s_swapWithDamage(_ctx.m_display, surface, eglRects, numRects) )
+			{
+				return true;
+			}
+		}
+
+		EGL_CHECK(eglSwapBuffers(_ctx.m_display, surface) );
+		return false;
+	}
+
 	void GlContext::makeCurrent(SwapChainGL* _swapChain)
 	{
 		if (m_current != _swapChain)

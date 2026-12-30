@@ -9,7 +9,14 @@
 #	include "renderer_vk.h"
 #	include "video_vk.h"
 
-#	if BGFX_CONFIG_VIDEO_MEDIACODEC
+#	define BGFX_CONFIG_VIDEO_MC_ANY_CODEC (0 \
+		|| BGFX_CONFIG_VIDEO_H264            \
+		|| BGFX_CONFIG_VIDEO_H265            \
+		|| BGFX_CONFIG_VIDEO_AV1             \
+		|| BGFX_CONFIG_VIDEO_VP9             \
+		)
+
+#	if BGFX_CONFIG_VIDEO_MEDIACODEC && BGFX_CONFIG_VIDEO_MC_ANY_CODEC
 #		include "video.h"
 #		include "cs_yuv_to_rgb_ycbcr.bin.h"
 #		include "cs_yuv_to_rgb_ycbcr_float.bin.h"
@@ -200,10 +207,18 @@ BGFX_ANDROID_IMPORT
 	{
 		switch (_codec)
 		{
+#if BGFX_CONFIG_VIDEO_H264
 		case VideoCodec::H264: return "video/avc";
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 		case VideoCodec::H265: return "video/hevc";
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 		case VideoCodec::AV1:  return "video/av01";
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 		case VideoCodec::VP9:  return "video/x-vnd.on2.vp9";
+#endif // BGFX_CONFIG_VIDEO_VP9
 		default:               break;
 		}
 
@@ -214,9 +229,15 @@ BGFX_ANDROID_IMPORT
 	{
 		switch (_codec)
 		{
+#if BGFX_CONFIG_VIDEO_H265
 		case VideoCodec::H265: return 0x2;
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 		case VideoCodec::AV1:  return 0x2;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 		case VideoCodec::VP9:  return 0x4;
+#endif // BGFX_CONFIG_VIDEO_VP9
 		default:               break;
 		}
 
@@ -241,6 +262,10 @@ BGFX_ANDROID_IMPORT
 		};
 
 		const char* mime = getMimeType(_codec);
+		if (NULL == mime)
+		{
+			return false;
+		}
 
 		if (NULL != s_ndk.AMediaCodecStore_findNextDecoderForFormat
 		&&  NULL != s_ndk.AMediaCodecInfo_getCanonicalName
@@ -485,20 +510,27 @@ BGFX_ANDROID_IMPORT
 			bx::memSet(m_reorderPool, 0, sizeof(m_reorderPool) );
 			bx::memSet(m_states,      0, sizeof(m_states) );
 			bx::memSet(m_imports,     0, sizeof(m_imports) );
+#if BGFX_CONFIG_VIDEO_AV1
 			bx::memSet(&m_av1,        0, sizeof(m_av1) );
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 			bx::memSet(&m_vp9,        0, sizeof(m_vp9) );
 			bx::memSet(&m_vp9Sequence, 0, sizeof(m_vp9Sequence) );
+#endif // BGFX_CONFIG_VIDEO_VP9
+#if BGFX_CONFIG_VIDEO_H264
 			bx::memSet(m_spsValid,    0, sizeof(m_spsValid) );
 			bx::memSet(m_ppsValid,    0, sizeof(m_ppsValid) );
+			resetH264Dpb(m_h264Dpb);
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 			bx::memSet(&m_h265,       0, sizeof(m_h265) );
+			resetH265Dpb(m_h265Dpb);
+#endif // BGFX_CONFIG_VIDEO_H265
 
 			for (uint32_t ii = 0; ii < kVideoMaxReorderInFlight; ++ii)
 			{
 				m_reorderPool[ii].displayOrder = -1;
 			}
-
-			resetH264Dpb(m_h264Dpb);
-			resetH265Dpb(m_h265Dpb);
 		}
 
 		bool create(const VideoDecoderInit& _init, RendererContextVK* _renderer, uint16_t _width, uint16_t _height)
@@ -522,6 +554,7 @@ BGFX_ANDROID_IMPORT
 
 			switch (m_videoCodec)
 			{
+#if BGFX_CONFIG_VIDEO_H264
 			case VideoCodec::H264:
 				{
 					h264::SPS spsActive = {};
@@ -537,7 +570,9 @@ BGFX_ANDROID_IMPORT
 					setCodedSize(spsActive);
 				}
 				break;
+#endif // BGFX_CONFIG_VIDEO_H264
 
+#if BGFX_CONFIG_VIDEO_H265
 			case VideoCodec::H265:
 				{
 					parseH265ParameterSets(m_h265, _init.parameterSets, _init.parameterSetsSize);
@@ -561,7 +596,9 @@ BGFX_ANDROID_IMPORT
 					setCodedSize(*sps);
 				}
 				break;
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 			case VideoCodec::AV1:
 				{
 					parseAv1ParameterSets(m_av1, _init.parameterSets, _init.parameterSetsSize);
@@ -577,7 +614,9 @@ BGFX_ANDROID_IMPORT
 					setCodedSize(m_av1.seq);
 				}
 				break;
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 			case VideoCodec::VP9:
 				if (!peekVp9Sequence(_init.parameterSets, _init.parameterSetsSize, m_vp9Sequence)
 				||  !isVp9SequenceDecodable(m_vp9Sequence) )
@@ -588,6 +627,7 @@ BGFX_ANDROID_IMPORT
 
 				setCodedSize(m_vp9Sequence);
 				break;
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 			default:
 				return false;
@@ -610,24 +650,38 @@ BGFX_ANDROID_IMPORT
 			m_csd[0].clear();
 			m_csd[1].clear();
 
+#if BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 			if (VideoCodec::H264 == m_videoCodec
 			||  VideoCodec::H265 == m_videoCodec)
 			{
 				forEachNal(_init.parameterSets, _init.parameterSetsSize, [&](const uint8_t* _nal, uint32_t _nalSize)
 				{
 					const bool isH264 = VideoCodec::H264 == m_videoCodec;
-					const uint8_t type = isH264 ? (_nal[0] & 0x1f) : getH265NalType(_nal, _nalSize);
+					uint8_t type = 0;
+					bool parameterSet = false;
+					uint32_t csdIdx = 0;
 
-					const bool parameterSet = isH264
-						? h264::NAL_UNIT_TYPE_SPS == type || h264::NAL_UNIT_TYPE_PPS == type
-						: h265::NAL_UNIT_TYPE_VPS == type || h265::NAL_UNIT_TYPE_SPS == type || h265::NAL_UNIT_TYPE_PPS == type
-						;
+					if (isH264)
+					{
+#if BGFX_CONFIG_VIDEO_H264
+						type = _nal[0] & 0x1f;
+						parameterSet = h264::NAL_UNIT_TYPE_SPS == type || h264::NAL_UNIT_TYPE_PPS == type;
+						csdIdx = h264::NAL_UNIT_TYPE_PPS == type ? 1 : 0;
+#endif // BGFX_CONFIG_VIDEO_H264
+					}
+					else
+					{
+#if BGFX_CONFIG_VIDEO_H265
+						type = getH265NalType(_nal, _nalSize);
+						parameterSet = h265::NAL_UNIT_TYPE_VPS == type || h265::NAL_UNIT_TYPE_SPS == type || h265::NAL_UNIT_TYPE_PPS == type;
+#endif // BGFX_CONFIG_VIDEO_H265
+					}
 
 					if (parameterSet)
 					{
 						static const uint8_t kStartCode[] = { 0, 0, 0, 1 };
 
-						bx::ArrayT<uint8_t>& csd = m_csd[isH264 && h264::NAL_UNIT_TYPE_PPS == type ? 1 : 0];
+						bx::ArrayT<uint8_t>& csd = m_csd[csdIdx];
 						appendBytes(csd, kStartCode, BX_COUNTOF(kStartCode) );
 						appendBytes(csd, _nal, _nalSize);
 					}
@@ -635,6 +689,7 @@ BGFX_ANDROID_IMPORT
 					return true;
 				});
 			}
+#endif // BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 
 			return createCodec();
 		}
@@ -837,10 +892,18 @@ BGFX_ANDROID_IMPORT
 			m_nextSlot    = 0;
 			m_currentSlot = 0;
 
+#if BGFX_CONFIG_VIDEO_H264
 			resetH264Dpb(m_h264Dpb);
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 			resetH265Dpb(m_h265Dpb);
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 			resetAv1References(m_av1);
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 			resetVp9References(m_vp9);
+#endif // BGFX_CONFIG_VIDEO_VP9
 		}
 
 		void flushCodec()
@@ -1104,6 +1167,7 @@ BGFX_ANDROID_IMPORT
 			uint32_t prefix = 0;
 			bool     prepend = false;
 
+#if BGFX_CONFIG_VIDEO_AV1
 			if (VideoCodec::AV1 == m_videoCodec
 			&&  m_needAv1Sequence
 			&&  0 != _size)
@@ -1129,12 +1193,17 @@ BGFX_ANDROID_IMPORT
 			}
 
 			const uint32_t sequenceSize = prepend ? m_av1SequenceObu.getCount() : 0;
+#else
+			BX_UNUSED(prefix, prepend);
+			const uint32_t sequenceSize = 0;
+#endif // BGFX_CONFIG_VIDEO_AV1
 
 			if (_size + sequenceSize > _capacity)
 			{
 				return 0;
 			}
 
+#if BGFX_CONFIG_VIDEO_AV1
 			if (0 != sequenceSize)
 			{
 				bx::memCopy(_dst, _data, prefix);
@@ -1142,6 +1211,7 @@ BGFX_ANDROID_IMPORT
 				bx::memCopy(&_dst[prefix + sequenceSize], &_data[prefix], _size - prefix);
 			}
 			else
+#endif // BGFX_CONFIG_VIDEO_AV1
 			{
 				bx::memCopy(_dst, _data, _size);
 			}
@@ -1151,6 +1221,7 @@ BGFX_ANDROID_IMPORT
 			return _size + sequenceSize;
 		}
 
+#if BGFX_CONFIG_VIDEO_AV1
 		void storeAv1SequenceHeader(const uint8_t* _data, uint32_t _size)
 		{
 			uint32_t offset = 0;
@@ -1170,6 +1241,7 @@ BGFX_ANDROID_IMPORT
 				return true;
 			});
 		}
+#endif // BGFX_CONFIG_VIDEO_AV1
 
 		void sendEndOfStream()
 		{
@@ -1349,10 +1421,18 @@ BGFX_ANDROID_IMPORT
 
 			switch (m_videoCodec)
 			{
+#if BGFX_CONFIG_VIDEO_H264
 			case VideoCodec::H264: valid = validateH264(accepted, _bitstream, _bitstreamSize); break;
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 			case VideoCodec::H265: valid = validateH265(accepted, _bitstream, _bitstreamSize); break;
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 			case VideoCodec::AV1:  valid = validateAv1 (accepted, _bitstream, _bitstreamSize); break;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 			case VideoCodec::VP9:  valid = validateVp9 (accepted, _bitstream, _bitstreamSize); break;
+#endif // BGFX_CONFIG_VIDEO_VP9
 			default:                                                                         break;
 			}
 
@@ -1462,6 +1542,7 @@ BGFX_ANDROID_IMPORT
 			return isConfigChange(desc.codedWidth, desc.codedHeight, desc.bitDepth, _newSequence);
 		}
 
+#if BGFX_CONFIG_VIDEO_H264
 		bool validateH264(AcceptedAu& _out, const uint8_t* _bitstream, uint32_t _bitstreamSize)
 		{
 			uint32_t offset      = 0;
@@ -1510,7 +1591,9 @@ BGFX_ANDROID_IMPORT
 
 			return 0 != numPictures;
 		}
+#endif // BGFX_CONFIG_VIDEO_H264
 
+#if BGFX_CONFIG_VIDEO_H265
 		bool validateH265(AcceptedAu& _out, const uint8_t* _bitstream, uint32_t _bitstreamSize)
 		{
 			H265Picture& pic = m_h265Picture;
@@ -1554,7 +1637,9 @@ BGFX_ANDROID_IMPORT
 
 			return true;
 		}
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1 || BGFX_CONFIG_VIDEO_VP9
 		template <typename StreamT, typename FrameT, typename CheckFn>
 		bool validateFrames(AcceptedAu& _out, StreamT& _stream, FrameT& _frame, const uint8_t* _bitstream, uint32_t _bitstreamSize, CheckFn _check)
 		{
@@ -1608,7 +1693,9 @@ BGFX_ANDROID_IMPORT
 
 			return true;
 		}
+#endif // BGFX_CONFIG_VIDEO_AV1 || BGFX_CONFIG_VIDEO_VP9
 
+#if BGFX_CONFIG_VIDEO_AV1
 		bool validateAv1(AcceptedAu& _out, const uint8_t* _bitstream, uint32_t _bitstreamSize)
 		{
 			if (!validateFrames(_out, m_av1, m_av1Frame, _bitstream, _bitstreamSize
@@ -1658,7 +1745,9 @@ BGFX_ANDROID_IMPORT
 
 			return true;
 		}
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 		bool validateVp9(AcceptedAu& _out, const uint8_t* _bitstream, uint32_t _bitstreamSize)
 		{
 			Vp9Sequence seq;
@@ -1700,6 +1789,7 @@ BGFX_ANDROID_IMPORT
 
 			return true;
 		}
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 		bool waitForPicture(uint32_t _slot)
 		{
@@ -2494,23 +2584,32 @@ BGFX_ANDROID_IMPORT
 
 		AuQueue             m_auQueue;
 		bx::ArrayT<uint8_t> m_csd[2]{ bx::ArrayT<uint8_t>(g_allocatorHandle), bx::ArrayT<uint8_t>(g_allocatorHandle) };
+#if BGFX_CONFIG_VIDEO_AV1
 		bx::ArrayT<uint8_t> m_av1SequenceObu{ g_allocatorHandle };
-
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_H264
 		h264::SPS   m_spsArray[h264::MAX_SPS_ID + 1];
 		h264::PPS   m_ppsArray[h264::MAX_PPS_ID + 1];
 		bool        m_spsValid[h264::MAX_SPS_ID + 1];
 		bool        m_ppsValid[h264::MAX_PPS_ID + 1];
 		H264Picture m_h264Picture;
 		H264Dpb     m_h264Dpb;
+#endif // BGFX_CONFIG_VIDEO_H264
 
+#if BGFX_CONFIG_VIDEO_H265
 		H265ParameterSets m_h265;
 		H265Picture       m_h265Picture;
 		H265Dpb           m_h265Dpb;
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 		Av1Stream   m_av1;
 		Av1Frame    m_av1Frame;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 		Vp9Stream   m_vp9;
 		Vp9Sequence m_vp9Sequence;
+#endif // BGFX_CONFIG_VIDEO_VP9
 	};
 
 	static void destroyDecoder(void* _userData)
@@ -2627,6 +2726,34 @@ BGFX_ANDROID_IMPORT
 	bool videoDecoderDecode(VideoDecoderVK* _decoder, const VideoDecoderFrame& _frame, TextureVK& _dst)
 	{
 		return _decoder->decode(_frame, _dst);
+	}
+
+} } // namespace bgfx::vk
+
+#	elif BGFX_CONFIG_VIDEO_MEDIACODEC
+
+namespace bgfx { namespace vk
+{
+	void initVideoDecoder(RendererContextVK* _renderer, const VideoBindingVK& _binding)
+	{
+		BX_UNUSED(_renderer, _binding);
+	}
+
+	VideoDecoderVK* videoDecoderCreate(const VideoDecoderInit& _init, RendererContextVK* _renderer, uint16_t _width, uint16_t _height)
+	{
+		BX_UNUSED(_init, _renderer, _width, _height);
+		return NULL;
+	}
+
+	void videoDecoderDestroy(VideoDecoderVK* _decoder)
+	{
+		BX_UNUSED(_decoder);
+	}
+
+	bool videoDecoderDecode(VideoDecoderVK* _decoder, const VideoDecoderFrame& _frame, TextureVK& _dst)
+	{
+		BX_UNUSED(_decoder, _frame, _dst);
+		return false;
 	}
 
 } } // namespace bgfx::vk

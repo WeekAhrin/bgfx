@@ -895,7 +895,7 @@ namespace bgfx
 		_renderCtx->dbgTextRenderEnd(_blitter);
 	}
 #else
-	void TextVideoMemBlitter::init(uint8_t /*_scale*/)
+	void TextVideoMemBlitter::init()
 	{
 	}
 
@@ -903,7 +903,7 @@ namespace bgfx
 	{
 	}
 
-	void dbgTextSubmit(RendererContextI* /*_renderCtx*/, TextVideoMemBlitter& /*_blitter*/, const TextVideoMem& /*_mem*/)
+	void dbgTextSubmit(RendererContextI* /*_renderCtx*/, TextVideoMemBlitter& /*_blitter*/, const TextVideoMem& /*_mem*/, FrameBufferHandle /*_handle*/, uint8_t /*_scale*/)
 	{
 	}
 #endif // BGFX_CONFIG_DEBUG_TEXT
@@ -1920,6 +1920,63 @@ namespace bgfx
 
 		parallelFor(m_numRenderItems, 16384, remapSortKeys, this);
 
+#if BGFX_CONFIG_REFLET_FAST_MONOTONIC_SORT
+		bool sortKeysSorted = true;
+		for (uint32_t ii = 1, num = m_numRenderItems; ii < num; ++ii)
+		{
+			if (m_sortKeys[ii] < m_sortKeys[ii - 1])
+			{
+				sortKeysSorted = false;
+				break;
+			}
+		}
+
+		reserveBlitKeys(m_numBlitItems);
+
+		bool blitKeysSorted = true;
+		for (uint32_t ii = 0, num = m_numBlitItems; ii < num; ++ii)
+		{
+			BlitKey key;
+			key.m_view = m_viewOrder[m_blitItem[ii].m_view];
+			key.m_item = bx::narrowCast<uint16_t>(ii);
+			const uint32_t encoded = key.encode();
+			m_blitKeys[ii] = encoded;
+			if (ii > 0 && encoded < m_blitKeys[ii - 1])
+			{
+				blitKeysSorted = false;
+			}
+		}
+
+		const uint32_t tempRender = !sortKeysSorted && m_numRenderItems > 1 ? m_numRenderItems : 0;
+		const uint32_t tempBlit   = !blitKeysSorted && m_numBlitItems > 1 ? m_numBlitItems : 0;
+		const uint32_t tempUcf    = m_uniformCacheFrame.m_numItems > 1 ? m_uniformCacheFrame.m_numItems : 0;
+#if BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
+		const uint32_t tempDedup  = (m_needBindDedup && m_numRenderBinds > 8) ? m_numRenderBinds : 0;
+#else
+		const uint32_t tempDedup  = m_needBindDedup ? m_numRenderBinds : 0;
+#endif // BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
+		const uint32_t tempCount  = bx::max(tempRender, tempBlit, tempUcf, tempDedup);
+
+		if (tempCount > 0)
+		{
+			s_ctx->reserveTemp(tempCount);
+		}
+
+		if (tempRender > 0)
+		{
+			bx::radixSort(m_sortKeys, s_ctx->m_tempKeys, m_sortValues, s_ctx->m_tempValues, m_numRenderItems);
+		}
+
+		if (tempBlit > 0)
+		{
+			bx::radixSort(m_blitKeys, (uint32_t*)s_ctx->m_tempKeys, m_numBlitItems);
+		}
+
+		if (m_uniformCacheFrame.m_numItems > 0)
+		{
+			m_uniformCacheFrame.sort(m_viewOrder, s_ctx->m_tempKeys);
+		}
+#else
 		s_ctx->reserveTemp(bx::max(
 			  m_numRenderItems
 			, m_numRenderBinds
@@ -1942,6 +1999,7 @@ namespace bgfx
 		bx::radixSort(m_blitKeys, (uint32_t*)s_ctx->m_tempKeys, m_numBlitItems);
 
 		m_uniformCacheFrame.sort(m_viewOrder, s_ctx->m_tempKeys);
+#endif // BGFX_CONFIG_REFLET_FAST_MONOTONIC_SORT
 
 		dedupBind();
 	}
@@ -1952,6 +2010,72 @@ namespace bgfx
 		{
 			return;
 		}
+
+#if BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
+		if (m_numRenderBinds <= 1)
+		{
+			return;
+		}
+
+		if (m_numRenderBinds <= 8)
+		{
+			RenderItemCount remap[8];
+			const uint32_t origNum = m_numRenderBinds;
+			uint32_t numUnique = 0;
+
+			for (uint32_t ii = 0; ii < origNum; ++ii)
+			{
+				const RenderBind& renderBind = m_renderBind[ii];
+				uint32_t match = numUnique;
+
+				for (uint32_t jj = 0; jj < numUnique; ++jj)
+				{
+					if (0 == bx::memCmp(renderBind.m_bind, m_renderBind[jj].m_bind, sizeof(renderBind.m_bind) ) )
+					{
+						match = jj;
+						break;
+					}
+				}
+
+				if (match < numUnique)
+				{
+					remap[ii] = RenderItemCount(match);
+				}
+				else
+				{
+					if (numUnique != ii)
+					{
+						m_renderBind[numUnique] = renderBind;
+					}
+
+					remap[ii] = RenderItemCount(numUnique);
+					++numUnique;
+				}
+			}
+
+			m_numRenderBinds = numUnique;
+
+			if (numUnique != origNum)
+			{
+				for (uint32_t ii = 0, num = m_numRenderItems; ii < num; ++ii)
+				{
+					const bool  isCompute = 0 == (m_sortKeys[ii] & kSortKeyDrawBit);
+					RenderItem& item      = m_renderItem[m_sortValues[ii] ];
+
+					if (isCompute)
+					{
+						item.compute.m_bindIdx = remap[item.compute.m_bindIdx];
+					}
+					else
+					{
+						item.draw.m_bindIdx = remap[item.draw.m_bindIdx];
+					}
+				}
+			}
+
+			return;
+		}
+#endif // BGFX_CONFIG_REFLET_FAST_DEDUP_BIND
 
 		BGFX_PROFILER_SCOPE("bgfx/DedupBind", kColorSubmit);
 
@@ -2653,6 +2777,9 @@ namespace bgfx
 		m_debug   = BGFX_DEBUG_NONE;
 		m_debugFrameBuffer = BGFX_INVALID_HANDLE;
 		m_debugTextScale   = 1;
+		m_flipDamageFb     = BGFX_INVALID_HANDLE;
+		m_numFlipDamageRects = 0;
+		bx::memSet(m_flipDamageRects, 0, sizeof(m_flipDamageRects) );
 		m_frameTimeLast = bx::getHPCounter();
 		m_flipAfterRender = !!(m_init.reset & BGFX_RESET_FLIP_AFTER_RENDER);
 
@@ -3798,7 +3925,14 @@ namespace bgfx
 				m_renderCtx->setLatencyMarker(LatencyMarker::PresentStart, latencyFrameId);
 			}
 
+			m_renderCtx->setSwapChainDamageRects(
+				  m_flipDamageFb
+				, m_numFlipDamageRects > 0 ? m_flipDamageRects : NULL
+				, m_numFlipDamageRects
+				);
 			m_renderCtx->flip();
+			m_flipDamageFb       = BGFX_INVALID_HANDLE;
+			m_numFlipDamageRects = 0;
 			m_flipped = true;
 
 			if (0 != latencyFrameId)
@@ -3881,6 +4015,19 @@ namespace bgfx
 				{
 					BGFX_PROFILER_SCOPE("bgfx/Render submit", kColorSubmit);
 					m_renderCtx->submit(m_render, m_clearQuad, m_mipGen, m_textVideoMemBlitter);
+					m_flipDamageFb = m_render->m_swapChainDamageFb;
+					m_numFlipDamageRects = bx::min<uint16_t>(
+						  m_render->m_numSwapChainDamageRects
+						, uint16_t(kMaxSwapChainDamageRects)
+						);
+					if (m_numFlipDamageRects > 0)
+					{
+						bx::memCopy(
+							  m_flipDamageRects
+							, m_render->m_swapChainDamageRects
+							, m_numFlipDamageRects * sizeof(DamageRect)
+							);
+					}
 					m_flipped = false;
 				}
 
@@ -7692,6 +7839,11 @@ namespace bgfx
 		return s_ctx->getDirectAccessPtr(_handle);
 	}
 
+	uint32_t getTextureBindlessIndex(TextureHandle _handle)
+	{
+		return s_ctx->getTextureBindlessIndex(_handle);
+	}
+
 	void destroy(TextureHandle _handle)
 	{
 		if (s_ctx->m_textureHandle.isValid(_handle.idx)
@@ -7927,6 +8079,11 @@ namespace bgfx
 			, _desc.height
 			);
 		s_ctx->updateSwapChain(_handle, _desc);
+	}
+
+	void setSwapChainDamageRects(FrameBufferHandle _handle, const DamageRect* _rects, uint16_t _num)
+	{
+		s_ctx->setSwapChainDamageRects(_handle, _rects, _num);
 	}
 
 	void setName(FrameBufferHandle _handle, const char* _name, int32_t _len)
@@ -8693,6 +8850,7 @@ static_assert( (0
 	| BGFX_STATE_BLEND_INDEPENDENT
 	| BGFX_STATE_BLEND_MASK
 	| BGFX_STATE_CONSERVATIVE_RASTER
+	| BGFX_STATE_LOCAL_READ_BARRIER
 	| BGFX_STATE_CULL_MASK
 	| BGFX_STATE_DEPTH_TEST_MASK
 	| BGFX_STATE_FRONT_CCW
@@ -8709,6 +8867,7 @@ static_assert( (0
 	^ BGFX_STATE_BLEND_INDEPENDENT
 	^ BGFX_STATE_BLEND_MASK
 	^ BGFX_STATE_CONSERVATIVE_RASTER
+	^ BGFX_STATE_LOCAL_READ_BARRIER
 	^ BGFX_STATE_CULL_MASK
 	^ BGFX_STATE_DEPTH_TEST_MASK
 	^ BGFX_STATE_FRONT_CCW

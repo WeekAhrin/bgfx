@@ -812,6 +812,16 @@ namespace bgfx
 		uint8_t maxFrameLatency;                //!< Maximum frame latency.
 	};
 
+	/// Swap-chain partial present damage rectangle in physical pixels.
+	///
+	struct DamageRect
+	{
+		uint16_t x;
+		uint16_t y;
+		uint16_t width;
+		uint16_t height;
+	};
+
 	/// Initialization parameters used by `bgfx::init`.
 	///
 	/// @attention C99's equivalent binding is `bgfx_init_t`.
@@ -4005,6 +4015,12 @@ namespace bgfx
 	///
 	void* getDirectAccessPtr(TextureHandle _handle);
 
+	/// Returns bindless descriptor index for `_handle` when
+	/// `BGFX_CAPS_TEXTURE_BINDLESS` is supported and `_handle` is valid;
+	/// otherwise returns `UINT32_MAX`.
+	///
+	uint32_t getTextureBindlessIndex(TextureHandle _handle);
+
 	/// Destroy texture.
 	///
 	/// @param[in] _handle Texture handle.
@@ -4160,6 +4176,21 @@ namespace bgfx
 	void updateSwapChain(
 		  FrameBufferHandle _handle
 		, const SwapChain& _desc
+		);
+
+	/// Set partial-present damage rectangles in physical pixels for the next
+	/// flip of a swap chain frame buffer. Passing `_rects == NULL` or `_num == 0`
+	/// resets the frame buffer to full-frame damage.
+	///
+	/// @param[in] _handle Swap chain frame buffer handle (invalid handle targets
+	///   the main swap chain).
+	/// @param[in] _rects Array of damage rectangles in physical pixels.
+	/// @param[in] _num Number of rectangles in `_rects` (clamped to internal cap).
+	///
+	void setSwapChainDamageRects(
+		  FrameBufferHandle _handle
+		, const DamageRect* _rects
+		, uint16_t _num
 		);
 
 	/// Set frame buffer debug name.

@@ -6,10 +6,18 @@
 #ifndef BGFX_VIDEO_H_HEADER_GUARD
 #define BGFX_VIDEO_H_HEADER_GUARD
 
-#include <mini_video/av1.h>
-#include <mini_video/h264.h>
-#include <mini_video/h265.h>
-#include <mini_video/vp9.h>
+#if BGFX_CONFIG_VIDEO_AV1
+#	include <mini_video/av1.h>
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
+#	include <mini_video/h264.h>
+#endif // BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_H265
+#	include <mini_video/h265.h>
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_VP9
+#	include <mini_video/vp9.h>
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 namespace bgfx
 {
@@ -49,6 +57,7 @@ namespace bgfx
 		uint32_t height;
 	};
 
+#if BGFX_CONFIG_VIDEO_H264
 	inline VideoPictureRect getPictureRect(const h264::SPS& _sps)
 	{
 		const uint32_t frameMbsOnly = 0 != _sps.frame_mbs_only_flag ? 1 : 0;
@@ -81,6 +90,8 @@ namespace bgfx
 			.height = codedHeight - top  - bottom,
 		};
 	}
+
+#endif // BGFX_CONFIG_VIDEO_H264
 
 	namespace h273
 	{
@@ -149,6 +160,7 @@ namespace bgfx
 		_result[11] = tmp0 - cbB * tmp1;
 	}
 
+#if BGFX_CONFIG_VIDEO_H264
 	inline void getYuvToRgb(float _result[12], const h264::SPS& _sps)
 	{
 		const bool signalType = true
@@ -168,6 +180,15 @@ namespace bgfx
 			, 8
 			);
 	}
+
+#endif // BGFX_CONFIG_VIDEO_H264
+
+#if BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
+	struct VideoSlice
+	{
+		uint32_t offset;
+		uint32_t size;
+	};
 
 	inline uint32_t stripEmulationPrevention(uint8_t* _dst, const uint8_t* _src, uint32_t _size)
 	{
@@ -216,6 +237,30 @@ namespace bgfx
 		return _size;
 	}
 
+	template <typename NalFnT>
+	inline void forEachNal(const uint8_t* _data, uint32_t _size, NalFnT _fn)
+	{
+		h264::Bitstream bs;
+		bs.init(_data, _size);
+
+		while (h264::find_next_nal(&bs) )
+		{
+			const uint8_t* nal     = bs.p;
+			const uint32_t nalSize = nalUnitSize(nal, uint32_t(bs.end - bs.p) );
+
+			if (!_fn(nal, nalSize) )
+			{
+				return;
+			}
+
+			bs.p         = nal + nalSize;
+			bs.bits_left = 8;
+		}
+	}
+
+#endif // BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
+
+#if BGFX_CONFIG_VIDEO_H264
 	static constexpr int32_t kVideoMaxH264SizeInMbsMinus1 = 1023;
 
 	inline bool isDecodableProfile(int32_t _profileIdc)
@@ -484,12 +529,6 @@ namespace bgfx
 	}
 
 	static constexpr uint32_t kVideoMaxH264SlicesPerPicture = 600;
-
-	struct VideoSlice
-	{
-		uint32_t offset;
-		uint32_t size;
-	};
 
 	struct H264Picture
 	{
@@ -1374,10 +1413,16 @@ namespace bgfx
 		(longTerm ? ref->longTerm : ref->shortTerm) |= fields;
 	}
 
+#endif // BGFX_CONFIG_VIDEO_H264
+
 	static constexpr uint32_t kVideoMaxReorderInFlight = 16;
+#if BGFX_CONFIG_VIDEO_H264
 	static constexpr uint32_t kVideoMaxH264SpsCount    = 32;
 	static constexpr uint32_t kVideoMaxH264PpsCount    = 256;
 
+#endif // BGFX_CONFIG_VIDEO_H264
+
+#if BGFX_CONFIG_VIDEO_H265
 	static constexpr uint32_t kVideoMaxH265SpsCount         = h265::MAX_SPS_ID + 1;
 	static constexpr uint32_t kVideoMaxH265PpsCount         = h265::MAX_PPS_ID + 1;
 	static constexpr uint32_t kVideoMaxH265SlicesPerPicture = 600;
@@ -1385,27 +1430,6 @@ namespace bgfx
 	static constexpr uint32_t kVideoMaxH265SliceHeaderSize  = 2048;
 	static constexpr uint32_t kVideoMaxH265DpbSlots         = h265::MAX_DPB_SIZE + 1;
 	static constexpr uint32_t kVideoMaxH265SizeInSamples    = 16384;
-
-	template <typename NalFnT>
-	inline void forEachNal(const uint8_t* _data, uint32_t _size, NalFnT _fn)
-	{
-		h264::Bitstream bs;
-		bs.init(_data, _size);
-
-		while (h264::find_next_nal(&bs) )
-		{
-			const uint8_t* nal     = bs.p;
-			const uint32_t nalSize = nalUnitSize(nal, uint32_t(bs.end - bs.p) );
-
-			if (!_fn(nal, nalSize) )
-			{
-				return;
-			}
-
-			bs.p         = nal + nalSize;
-			bs.bits_left = 8;
-		}
-	}
 
 	inline uint8_t getH265NalType(const uint8_t* _nal, uint32_t _size)
 	{
@@ -2069,6 +2093,9 @@ namespace bgfx
 		_dpb.poc[_slot]     = _poc;
 	}
 
+#endif // BGFX_CONFIG_VIDEO_H265
+
+#if BGFX_CONFIG_VIDEO_AV1
 	static constexpr uint32_t kVideoMaxAv1Tiles         = 256;
 	static constexpr uint32_t kVideoMaxAv1DpbSlots      = av1::NUM_REF_FRAMES + 1;
 	static constexpr int32_t  kVideoMinAv1SizeInSamples = 16;
@@ -2219,6 +2246,26 @@ namespace bgfx
 		return key;
 	}
 
+#endif // BGFX_CONFIG_VIDEO_AV1
+
+#if BGFX_CONFIG_VIDEO_AV1 || BGFX_CONFIG_VIDEO_VP9
+	template <typename StreamT, typename FrameHeaderT>
+	inline void updateFrameReferences(StreamT& _stream, const FrameHeaderT& _fh, uint32_t _slot)
+	{
+		update_references(&_stream.refs, &_fh);
+
+		for (uint32_t ii = 0; ii < BX_COUNTOF(_stream.slots); ++ii)
+		{
+			if (0 != (_fh.refresh_frame_flags & (1<<ii) ) )
+			{
+				_stream.slots[ii] = uint8_t(_slot);
+			}
+		}
+	}
+
+#endif // BGFX_CONFIG_VIDEO_AV1 || BGFX_CONFIG_VIDEO_VP9
+
+#if BGFX_CONFIG_VIDEO_VP9
 	static constexpr uint32_t kVideoMaxVp9DpbSlots      = vp9::NUM_REF_FRAMES + 1;
 	static constexpr int32_t  kVideoMinVp9SizeInSamples = 16;
 	static constexpr int32_t  kVideoMaxVp9SizeInSamples = 16384;
@@ -2247,20 +2294,6 @@ namespace bgfx
 	inline void resetVp9References(Vp9Stream& _stream)
 	{
 		bx::memSet(&_stream, 0, sizeof(_stream) );
-	}
-
-	template <typename StreamT, typename FrameHeaderT>
-	inline void updateFrameReferences(StreamT& _stream, const FrameHeaderT& _fh, uint32_t _slot)
-	{
-		update_references(&_stream.refs, &_fh);
-
-		for (uint32_t ii = 0; ii < BX_COUNTOF(_stream.slots); ++ii)
-		{
-			if (0 != (_fh.refresh_frame_flags & (1<<ii) ) )
-			{
-				_stream.slots[ii] = uint8_t(_slot);
-			}
-		}
 	}
 
 	inline bool nextVp9Frame(Vp9Frame& _out, Vp9Stream& _stream, const uint8_t* _data, const vp9::Superframe& _superframe, uint32_t& _index)
@@ -2438,19 +2471,32 @@ namespace bgfx
 			);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_VP9
+
 	inline bool peekAuIsKey(VideoCodec::Enum _codec, const uint8_t* _data, uint32_t _size)
 	{
 		switch (_codec)
 		{
+#if BGFX_CONFIG_VIDEO_H265
 		case VideoCodec::H265: return peekH265AuIsIrap(_data, _size);
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 		case VideoCodec::AV1:  return peekAv1AuIsKey(_data, _size);
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 		case VideoCodec::VP9:  return peekVp9AuIsKey(_data, _size);
+#endif // BGFX_CONFIG_VIDEO_VP9
+#if BGFX_CONFIG_VIDEO_H264
+		case VideoCodec::H264: return peekAuIsIdr(_data, _size);
+#endif // BGFX_CONFIG_VIDEO_H264
 		default:               break;
 		}
 
-		return peekAuIsIdr(_data, _size);
+		BX_UNUSED(_data, _size);
+		return false;
 	}
 
+#if BGFX_CONFIG_VIDEO_AV1
 	inline bool isAv1SequenceDecodable(const av1::SequenceHeader& _seq)
 	{
 		return true
@@ -2484,6 +2530,8 @@ namespace bgfx
 			);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_AV1
+
 	struct VideoStreamDesc
 	{
 		VideoCodec::Enum codec;
@@ -2516,6 +2564,7 @@ namespace bgfx
 		return getVideoChroma(0 == _chromaFormatIdc, 3 != _chromaFormatIdc, 1 == _chromaFormatIdc);
 	}
 
+#if BGFX_CONFIG_VIDEO_H264
 	inline void getVideoStreamDesc(VideoStreamDesc& _out, const h264::SPS& _sps)
 	{
 		bx::memSet(&_out, 0, sizeof(VideoStreamDesc) );
@@ -2535,6 +2584,9 @@ namespace bgfx
 		getYuvToRgb(_out.yuvToRgb, _sps);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_H264
+
+#if BGFX_CONFIG_VIDEO_H265
 	inline void getVideoStreamDesc(VideoStreamDesc& _out, const h265::SPS& _sps)
 	{
 		bx::memSet(&_out, 0, sizeof(VideoStreamDesc) );
@@ -2553,6 +2605,9 @@ namespace bgfx
 		getYuvToRgb(_out.yuvToRgb, _sps);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_H265
+
+#if BGFX_CONFIG_VIDEO_AV1
 	inline void getVideoStreamDesc(VideoStreamDesc& _out, const av1::SequenceHeader& _seq)
 	{
 		bx::memSet(&_out, 0, sizeof(VideoStreamDesc) );
@@ -2572,6 +2627,9 @@ namespace bgfx
 		getYuvToRgb(_out.yuvToRgb, _seq);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_AV1
+
+#if BGFX_CONFIG_VIDEO_VP9
 	inline void getVideoStreamDesc(VideoStreamDesc& _out, const Vp9Sequence& _seq)
 	{
 		bx::memSet(&_out, 0, sizeof(VideoStreamDesc) );
@@ -2588,6 +2646,9 @@ namespace bgfx
 		getYuvToRgb(_out.yuvToRgb, _seq);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_VP9
+
+#if BGFX_CONFIG_VIDEO_H265
 	inline bool peekH265Sps(const uint8_t* _data, uint32_t _size, h265::SPS& _outSps)
 	{
 		bool found = false;
@@ -2622,10 +2683,13 @@ namespace bgfx
 		return found;
 	}
 
+#endif // BGFX_CONFIG_VIDEO_H265
+
 	inline bool peekVideoStreamDesc(VideoStreamDesc& _out, VideoCodec::Enum _codec, const uint8_t* _data, uint32_t _size)
 	{
 		switch (_codec)
 		{
+#if BGFX_CONFIG_VIDEO_H264
 		case VideoCodec::H264:
 			{
 				h264::SPS sps = {};
@@ -2638,7 +2702,9 @@ namespace bgfx
 				}
 			}
 			break;
+#endif // BGFX_CONFIG_VIDEO_H264
 
+#if BGFX_CONFIG_VIDEO_H265
 		case VideoCodec::H265:
 			{
 				h265::SPS sps;
@@ -2650,7 +2716,9 @@ namespace bgfx
 				}
 			}
 			break;
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 		case VideoCodec::AV1:
 			{
 				av1::SequenceHeader seq = {};
@@ -2662,7 +2730,9 @@ namespace bgfx
 				}
 			}
 			break;
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 		case VideoCodec::VP9:
 			{
 				Vp9Sequence seq;
@@ -2674,14 +2744,17 @@ namespace bgfx
 				}
 			}
 			break;
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 		default:
 			break;
 		}
 
+		BX_UNUSED(_out, _data, _size);
 		return false;
 	}
 
+#if BGFX_CONFIG_VIDEO_AV1
 	inline bool nextAv1Frame(Av1Frame& _out, Av1Stream& _stream, const uint8_t* _data, uint32_t _size, uint32_t& _offset)
 	{
 		bool    header   = false;
@@ -2797,11 +2870,16 @@ namespace bgfx
 		av1::invalidate_references(&_stream.refs, &_fh);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_AV1
+
+#if BGFX_CONFIG_VIDEO_VP9
 	inline void invalidateFrameReferences(Vp9Stream& _stream, const vp9::FrameHeader& _fh)
 	{
 		BX_UNUSED(_fh);
 		resetVp9References(_stream);
 	}
+
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 	template <typename StreamT, typename FrameT, typename NextFn, typename DecodeFn, typename ShowFn>
 	inline void decodeFrames(StreamT& _stream, FrameT& _frame, uint32_t& _currentSlot, NextFn _next, DecodeFn _decode, ShowFn _show)
@@ -2831,6 +2909,7 @@ namespace bgfx
 		}
 	}
 
+#if BGFX_CONFIG_VIDEO_AV1
 	template <typename DecodeFn, typename ShowFn>
 	inline void decodeAccessUnit(Av1Stream& _stream, Av1Frame& _frame, const uint8_t* _data, uint32_t _size, uint32_t& _currentSlot, DecodeFn _decode, ShowFn _show)
 	{
@@ -2843,6 +2922,9 @@ namespace bgfx
 			);
 	}
 
+#endif // BGFX_CONFIG_VIDEO_AV1
+
+#if BGFX_CONFIG_VIDEO_VP9
 	template <typename DecodeFn, typename ShowFn>
 	inline void decodeAccessUnit(Vp9Stream& _stream, Vp9Frame& _frame, const uint8_t* _data, uint32_t _size, uint32_t& _currentSlot, DecodeFn _decode, ShowFn _show)
 	{
@@ -2857,6 +2939,8 @@ namespace bgfx
 			, _show
 			);
 	}
+
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 	template <typename StreamT>
 	inline uint32_t pickFreeDpbSlot(const StreamT& _stream, uint32_t _nextSlot, uint32_t _numSlots)

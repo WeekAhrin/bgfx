@@ -88,15 +88,21 @@ namespace bgfx
 		| kAccessWrite
 		;
 
-	constexpr uint8_t kUniformFragmentBit  = 0x10;
-	constexpr uint8_t kUniformSamplerBit   = 0x20;
-	constexpr uint8_t kUniformReadOnlyBit  = 0x40;
-	constexpr uint8_t kUniformCompareBit   = 0x80;
+	constexpr uint8_t kUniformInputAttachmentBit = 0x08; // Shader binary Sampler flag only.
+	constexpr uint8_t kUniformFragmentBit        = 0x10;
+	constexpr uint8_t kUniformSamplerBit         = 0x20;
+	constexpr uint8_t kUniformReadOnlyBit        = 0x40; // Storage buffer/image (UniformType::End) only.
+	constexpr uint8_t kUniformBindlessBit        = 0x40; // Aliases kUniformReadOnlyBit; Sampler (Set 1 bindless) only.
+	constexpr uint8_t kUniformCompareBit         = 0x80; // Sampler only.
+	constexpr uint8_t kUniformPushConstantBit    = 0x80; // Aliases kUniformCompareBit; non-Sampler shader binary flag only.
 	constexpr uint8_t kUniformMask = 0
+		| kUniformInputAttachmentBit
 		| kUniformFragmentBit
 		| kUniformSamplerBit
 		| kUniformReadOnlyBit
+		| kUniformBindlessBit
 		| kUniformCompareBit
+		| kUniformPushConstantBit
 		;
 
 	const char* getUniformTypeName(UniformType::Enum _enum);

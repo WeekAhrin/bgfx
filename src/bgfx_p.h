@@ -2303,16 +2303,22 @@ namespace bgfx
 	static constexpr uint8_t  kConstantOpcodeCopyShift = 0;
 	static constexpr uint32_t kConstantOpcodeCopyMask  = UINT32_C(0x00000001);
 
-	static constexpr uint8_t kUniformRefBit      = 0x08;
-	static constexpr uint8_t kUniformFragmentBit = 0x10;
-	static constexpr uint8_t kUniformSamplerBit  = 0x20;
-	static constexpr uint8_t kUniformReadOnlyBit = 0x40;
-	static constexpr uint8_t kUniformCompareBit  = 0x80;
+	static constexpr uint8_t kUniformRefBit             = 0x08; // UniformBuffer opcode only (never in shader binaries).
+	static constexpr uint8_t kUniformInputAttachmentBit = 0x08; // Shader binary Sampler flag only (never in UniformBuffer opcodes).
+	static constexpr uint8_t kUniformFragmentBit        = 0x10;
+	static constexpr uint8_t kUniformSamplerBit         = 0x20;
+	static constexpr uint8_t kUniformReadOnlyBit        = 0x40; // Storage buffer/image (UniformType::End) only.
+	static constexpr uint8_t kUniformBindlessBit        = 0x40; // Aliases kUniformReadOnlyBit; Sampler (Set 1 bindless) only.
+	static constexpr uint8_t kUniformCompareBit         = 0x80; // Sampler only.
+	static constexpr uint8_t kUniformPushConstantBit    = 0x80; // Aliases kUniformCompareBit; non-Sampler shader binary flag only (never in UniformBuffer opcodes).
 	static constexpr uint8_t kUniformMask = 0
+		| kUniformInputAttachmentBit
 		| kUniformFragmentBit
 		| kUniformSamplerBit
 		| kUniformReadOnlyBit
+		| kUniformBindlessBit
 		| kUniformCompareBit
+		| kUniformPushConstantBit
 		;
 
 	class UniformBuffer
@@ -4326,6 +4332,8 @@ namespace bgfx
 		uint16_t last;
 	};
 
+	static constexpr uint32_t kMaxSwapChainDamageRects = 16;
+
 	BX_ALIGN_DECL_CACHE_LINE(struct) Frame
 	{
 		Frame()
@@ -4354,12 +4362,15 @@ namespace bgfx
 			, m_numUsedViews(0)
 			, m_numUsedViewStats(0)
 			, m_peakViews(0)
+			, m_swapChainDamageFb(BGFX_INVALID_HANDLE)
+			, m_numSwapChainDamageRects(0)
 		{
 			m_numRenderItems = 0;
 			m_numRenderBinds = 0;
 			bx::memSet(m_occlusion, 0xff, sizeof(m_occlusion) );
 			bx::memSet(m_viewUsed, 0, sizeof(m_viewUsed) );
 			bx::memSet(m_viewUsedOffset, 0, sizeof(m_viewUsedOffset) );
+			bx::memSet(m_swapChainDamageRects, 0, sizeof(m_swapChainDamageRects) );
 
 			bx::memSet(&m_perfStats, 0, sizeof(m_perfStats) );
 			m_perfStats.viewStats = m_viewStats;
@@ -4596,6 +4607,8 @@ namespace bgfx
 			m_numScreenShots = 0;
 			m_frameNum = frameNum;
 			m_latencyFrameId = 0;
+			m_swapChainDamageFb = BGFX_INVALID_HANDLE;
+			m_numSwapChainDamageRects = 0;
 
 			resetUsedViews();
 		}
@@ -4742,6 +4755,10 @@ namespace bgfx
 
 		FrameBufferHandle m_debugFrameBuffer;
 		uint8_t m_debugTextScale;
+
+		FrameBufferHandle m_swapChainDamageFb;
+		DamageRect m_swapChainDamageRects[kMaxSwapChainDamageRects];
+		uint16_t m_numSwapChainDamageRects;
 
 		ScreenShot m_screenShot[BGFX_CONFIG_MAX_SCREENSHOTS];
 		uint8_t m_numScreenShots;
@@ -6010,6 +6027,10 @@ namespace bgfx
 		virtual const char* getRendererName() const = 0;
 		virtual bool isDeviceRemoved() = 0;
 		virtual void flip() = 0;
+
+		virtual void setSwapChainDamageRects(FrameBufferHandle /*_fb*/, const DamageRect* /*_rects*/, uint16_t /*_num*/)
+		{
+		}
 		virtual void createIndexBuffer(IndexBufferHandle _handle, const Memory* _mem, uint16_t _flags) = 0;
 		virtual void destroyIndexBuffer(IndexBufferHandle _handle) = 0;
 		virtual void createVertexLayout(VertexLayoutHandle _handle, const VertexLayout& _layout) = 0;
@@ -6086,6 +6107,7 @@ namespace bgfx
 			bx::memSet(data, 0, size);
 			m_uniforms[_handle.idx] = data;
 			m_uniformReg.add(_handle, _name);
+			++m_uniformEpoch;
 		}
 
 		void destroyUniform(UniformHandle _handle)
@@ -6093,6 +6115,7 @@ namespace bgfx
 			bx::freePtr(m_uniforms[_handle.idx]);
 			m_uniforms[_handle.idx] = NULL;
 			m_uniformReg.remove(_handle);
+			++m_uniformEpoch;
 		}
 
 		void updateUniform(uint16_t _loc, const void* _data, uint32_t _size)
@@ -6101,6 +6124,7 @@ namespace bgfx
 		}
 
 		UniformRegistry m_uniformReg;
+		uint32_t m_uniformEpoch = 1;
 		void* m_uniforms[BGFX_CONFIG_MAX_UNIFORMS];
 	};
 
@@ -8213,6 +8237,18 @@ namespace bgfx
 			return ref.m_ptr;
 		}
 
+		BGFX_API_FUNC(uint32_t getTextureBindlessIndex(TextureHandle _handle) )
+		{
+			if (0 == (g_caps.supported & BGFX_CAPS_TEXTURE_BINDLESS)
+			||  !isValid(_handle) )
+			{
+				return UINT32_MAX;
+			}
+
+			BGFX_CHECK_HANDLE("getTextureBindlessIndex", m_textureHandle, _handle);
+			return uint32_t(_handle.idx);
+		}
+
 		BGFX_API_FUNC(void destroyTexture(TextureHandle _handle) )
 		{
 			BGFX_MUTEX_SCOPE(m_resourceApiLock);
@@ -8831,6 +8867,24 @@ namespace bgfx
 			CommandBuffer& cmdbuf = getCommandBuffer(CommandBuffer::ResizeFrameBuffer);
 			cmdbuf.write(_handle);
 			writeSwapChain(cmdbuf, fbr);
+		}
+
+		BGFX_API_FUNC(void setSwapChainDamageRects(FrameBufferHandle _handle, const DamageRect* _rects, uint16_t _num) )
+		{
+			BGFX_CHECK_HANDLE_INVALID_OK("setSwapChainDamageRects", m_frameBufferHandle, _handle);
+
+			m_submit->m_swapChainDamageFb = _handle;
+			if (NULL != _rects
+			&&  0 < _num)
+			{
+				const uint16_t count = bx::min<uint16_t>(_num, uint16_t(kMaxSwapChainDamageRects) );
+				bx::memCopy(m_submit->m_swapChainDamageRects, _rects, count * sizeof(DamageRect) );
+				m_submit->m_numSwapChainDamageRects = count;
+			}
+			else
+			{
+				m_submit->m_numSwapChainDamageRects = 0;
+			}
 		}
 
 		BGFX_API_FUNC(void setName(FrameBufferHandle _handle, const bx::StringView& _name) )
@@ -9640,6 +9694,10 @@ namespace bgfx
 		uint32_t m_debug;
 		FrameBufferHandle m_debugFrameBuffer;
 		uint8_t  m_debugTextScale;
+
+		FrameBufferHandle m_flipDamageFb;
+		DamageRect m_flipDamageRects[kMaxSwapChainDamageRects];
+		uint16_t m_numFlipDamageRects;
 
 		int64_t m_rtMemoryUsed;
 		int64_t m_textureMemoryUsed;

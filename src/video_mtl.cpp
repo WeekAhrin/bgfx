@@ -9,23 +9,30 @@
 #	include "renderer_mtl.h"
 #	include "video_mtl.h"
 
-#	if BGFX_CONFIG_VIDEO_METAL
+#	define BGFX_CONFIG_VIDEO_MTL_ANY_CODEC (0 \
+		|| BGFX_CONFIG_VIDEO_H264             \
+		|| BGFX_CONFIG_VIDEO_H265             \
+		|| BGFX_CONFIG_VIDEO_AV1              \
+		|| BGFX_CONFIG_VIDEO_VP9              \
+		)
+
+#	if BGFX_CONFIG_VIDEO_METAL && BGFX_CONFIG_VIDEO_MTL_ANY_CODEC
 #		include "video.h"
 #		include <VideoToolbox/VideoToolbox.h>
 #		include <CoreMedia/CoreMedia.h>
 #		include <CoreVideo/CVMetalTextureCache.h>
 
-#		if defined(__MAC_14_0) || defined(__IPHONE_17_0)
+#		if BGFX_CONFIG_VIDEO_AV1 && (defined(__MAC_14_0) || defined(__IPHONE_17_0))
 #			define BGFX_VIDEO_METAL_AV1 1
 #		else
 #			define BGFX_VIDEO_METAL_AV1 0
-#		endif // defined(__MAC_14_0) || defined(__IPHONE_17_0)
+#		endif // BGFX_CONFIG_VIDEO_AV1 && (defined(__MAC_14_0) || defined(__IPHONE_17_0))
 
-#		if BX_PLATFORM_OSX && defined(__MAC_11_0)
+#		if BGFX_CONFIG_VIDEO_VP9 && BX_PLATFORM_OSX && defined(__MAC_11_0)
 #			define BGFX_VIDEO_METAL_VP9 1
 #		else
 #			define BGFX_VIDEO_METAL_VP9 0
-#		endif // BX_PLATFORM_OSX && defined(__MAC_11_0)
+#		endif // BGFX_CONFIG_VIDEO_VP9 && BX_PLATFORM_OSX && defined(__MAC_11_0)
 
 namespace bgfx { namespace mtl
 {
@@ -159,6 +166,7 @@ namespace bgfx { namespace mtl
 		return h273::MC_BT709;
 	}
 
+#if BGFX_CONFIG_VIDEO_H265
 	static uint8_t parseHevcSpsBitDepth(const uint8_t* _nal, uint32_t _size)
 	{
 		uint8_t rbsp[256];
@@ -185,7 +193,9 @@ namespace bgfx { namespace mtl
 
 		return getH265BitDepth(sps);
 	}
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 	template <typename Fn>
 	static uint32_t visitObus(const uint8_t* _data, uint32_t _size, Fn _visit)
 	{
@@ -242,6 +252,7 @@ namespace bgfx { namespace mtl
 
 		return outPos;
 	}
+#endif // BGFX_CONFIG_VIDEO_AV1
 
 	struct VideoDecoderMtl
 	{
@@ -274,8 +285,12 @@ namespace bgfx { namespace mtl
 			, m_isStart(true)
 			, m_sessionFailed(false)
 		{
+#if BGFX_CONFIG_VIDEO_AV1
 			bx::memSet(&m_av1, 0, sizeof(m_av1) );
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 			bx::memSet(&m_vp9, 0, sizeof(m_vp9) );
+#endif // BGFX_CONFIG_VIDEO_VP9
 			bx::memSet(m_yuvToRgb, 0, sizeof(m_yuvToRgb) );
 
 			for (uint32_t ii = 0; ii < kVideoMaxReorderInFlight; ++ii)
@@ -338,18 +353,28 @@ namespace bgfx { namespace mtl
 
 			switch (m_codec)
 			{
+#if BGFX_CONFIG_VIDEO_H264
 			case VideoCodec::H264:
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 			case VideoCodec::H265:
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 				created = createFormatDescriptionFromParameterSets(_data, _size);
 				break;
+#endif // BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 			case VideoCodec::AV1:
 				created = createAv1FormatDescription(_data, _size);
 				break;
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 			case VideoCodec::VP9:
 				created = createVp9FormatDescription(_data, _size);
 				break;
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 			default:
 				break;
@@ -360,15 +385,25 @@ namespace bgfx { namespace mtl
 				return false;
 			}
 
+#if BGFX_CONFIG_VIDEO_VP9
 			if (VideoCodec::VP9 == m_codec)
 			{
 				getYuvToRgb(m_yuvToRgb, m_vp9);
 			}
 			else
+#endif // BGFX_CONFIG_VIDEO_VP9
 			{
+#if BGFX_CONFIG_VIDEO_AV1
+				const uint8_t matrix = VideoCodec::AV1 == m_codec
+					? uint8_t(m_av1.color_config.matrix_coefficients)
+					: getMatrixCoefficients(m_formatDesc)
+					;
+#else
+				const uint8_t matrix = getMatrixCoefficients(m_formatDesc);
+#endif // BGFX_CONFIG_VIDEO_AV1
 				getYuvToRgb(
 					  m_yuvToRgb
-					, VideoCodec::AV1 == m_codec ? uint8_t(m_av1.color_config.matrix_coefficients) : getMatrixCoefficients(m_formatDesc)
+					, matrix
 					, false
 					, 8 < m_bitDepth ? 10 : 8
 					);
@@ -440,9 +475,13 @@ namespace bgfx { namespace mtl
 					return;
 				}
 
-				const bool isSps = VideoCodec::H265 == m_codec
-					? h265::NAL_UNIT_TYPE_SPS == getH265NalType(_nal, _nalSize)
-					: h264::NAL_UNIT_TYPE_SPS == (_nal[0] & kH264NalUnitTypeMask)
+				const bool isSps = false
+#if BGFX_CONFIG_VIDEO_H265
+					|| (VideoCodec::H265 == m_codec && h265::NAL_UNIT_TYPE_SPS == getH265NalType(_nal, _nalSize) )
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_H264
+					|| (VideoCodec::H264 == m_codec && h264::NAL_UNIT_TYPE_SPS == (_nal[0] & kH264NalUnitTypeMask) )
+#endif // BGFX_CONFIG_VIDEO_H264
 					;
 
 				result = result || (isSps && !hasParameterSet(_nal, _nalSize) );
@@ -459,8 +498,12 @@ namespace bgfx { namespace mtl
 			}
 
 			const CMVideoFormatDescriptionRef prevFormatDesc = m_formatDesc;
+#if BGFX_CONFIG_VIDEO_AV1
 			const av1::SequenceHeader         prevAv1        = m_av1;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 			const Vp9Sequence                 prevVp9        = m_vp9;
+#endif // BGFX_CONFIG_VIDEO_VP9
 			const uint8_t                     prevBitDepth   = m_bitDepth;
 
 			float prevYuvToRgb[BX_COUNTOF(m_yuvToRgb)];
@@ -475,8 +518,12 @@ namespace bgfx { namespace mtl
 				}
 
 				m_formatDesc = prevFormatDesc;
+#if BGFX_CONFIG_VIDEO_AV1
 				m_av1        = prevAv1;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 				m_vp9        = prevVp9;
+#endif // BGFX_CONFIG_VIDEO_VP9
 				m_bitDepth   = prevBitDepth;
 				bx::memCopy(m_yuvToRgb, prevYuvToRgb, sizeof(m_yuvToRgb) );
 
@@ -506,6 +553,7 @@ namespace bgfx { namespace mtl
 
 				if (isHevc)
 				{
+#if BGFX_CONFIG_VIDEO_H265
 					const uint8_t nalType = getH265NalType(_nal, _nalSize);
 					keep = bx::isInRange<uint8_t>(nalType, h265::NAL_UNIT_TYPE_VPS, h265::NAL_UNIT_TYPE_PPS);
 
@@ -513,13 +561,16 @@ namespace bgfx { namespace mtl
 					{
 						m_bitDepth = bx::max(m_bitDepth, parseHevcSpsBitDepth(_nal, _nalSize) );
 					}
+#endif // BGFX_CONFIG_VIDEO_H265
 				}
 				else
 				{
+#if BGFX_CONFIG_VIDEO_H264
 					const uint8_t nalType = _nal[0] & kH264NalUnitTypeMask;
 					keep = h264::NAL_UNIT_TYPE_SPS == nalType
 						|| h264::NAL_UNIT_TYPE_PPS == nalType
 						;
+#endif // BGFX_CONFIG_VIDEO_H264
 				}
 
 				if (keep)
@@ -1036,12 +1087,17 @@ namespace bgfx { namespace mtl
 
 			if (VideoCodec::AV1 == m_codec)
 			{
+#if BGFX_CONFIG_VIDEO_AV1
 				const uint32_t numObus = visitObus(_bitstream, _bitstreamSize, [](av1::OBU_TYPE, uint8_t, bool, const uint8_t*, uint32_t) {});
 				sampleBytes = (uint8_t*)bx::allocPtr(g_allocatorBlk, _bitstreamSize + obu::kHeaderMaxSize*numObus);
 				sampleSize  = av1TemporalUnitToSample(sampleBytes, _bitstream, _bitstreamSize);
+#else
+				return false;
+#endif // BGFX_CONFIG_VIDEO_AV1
 			}
 			else if (VideoCodec::VP9 == m_codec)
 			{
+#if BGFX_CONFIG_VIDEO_VP9
 				if (0 == _bitstreamSize)
 				{
 					return false;
@@ -1050,12 +1106,19 @@ namespace bgfx { namespace mtl
 				sampleBytes = (uint8_t*)bx::allocPtr(g_allocatorBlk, _bitstreamSize);
 				sampleSize  = _bitstreamSize;
 				bx::memCopy(sampleBytes, _bitstream, _bitstreamSize);
+#else
+				return false;
+#endif // BGFX_CONFIG_VIDEO_VP9
 			}
 			else
 			{
+#if BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 				const uint32_t numNals = visitAnnexBNalUnits(_bitstream, _bitstreamSize, [](const uint8_t*, uint32_t) {});
 				sampleBytes = (uint8_t*)bx::allocPtr(g_allocatorBlk, _bitstreamSize + kNalLengthSize*numNals);
 				sampleSize  = annexBToLengthPrefixed(sampleBytes, _bitstream, _bitstreamSize);
+#else
+				return false;
+#endif // BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265
 			}
 
 			if (0 == sampleSize)
@@ -1122,7 +1185,9 @@ namespace bgfx { namespace mtl
 
 			const bool shown = false
 				|| VideoCodec::VP9 != m_codec
+#if BGFX_CONFIG_VIDEO_VP9
 				|| peekVp9AuIsShown(_bitstream, _bitstreamSize)
+#endif // BGFX_CONFIG_VIDEO_VP9
 				;
 
 			uint32_t poolIdx = kVideoMaxReorderInFlight;
@@ -1348,8 +1413,12 @@ namespace bgfx { namespace mtl
 		bx::Mutex         m_poolMutex;
 		AuQueue           m_auQueue;
 		ReorderedPicture  m_reorderPool[kVideoMaxReorderInFlight];
+#if BGFX_CONFIG_VIDEO_AV1
 		av1::SequenceHeader m_av1;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 		Vp9Sequence       m_vp9;
+#endif // BGFX_CONFIG_VIDEO_VP9
 		VideoCodec::Enum  m_codec;
 		uint8_t           m_bitDepth;
 		uint16_t          m_dstWidth;
@@ -1405,8 +1474,12 @@ namespace bgfx { namespace mtl
 
 	static const CodecProbe s_probes[] =
 	{
+#if BGFX_CONFIG_VIDEO_H264
 		{ VideoCodec::H264, kCMVideoCodecType_H264, BGFX_CAPS_VIDEO_CODEC_BIT_8,                                BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 		{ VideoCodec::H265, kCMVideoCodecType_HEVC, BGFX_CAPS_VIDEO_CODEC_BIT_8 | BGFX_CAPS_VIDEO_CODEC_BIT_10, BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
+#endif // BGFX_CONFIG_VIDEO_H265
 #if BGFX_VIDEO_METAL_AV1
 		{ VideoCodec::AV1,  kCMVideoCodecType_AV1,  BGFX_CAPS_VIDEO_CODEC_BIT_8 | BGFX_CAPS_VIDEO_CODEC_BIT_10, BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
 #endif // BGFX_VIDEO_METAL_AV1
@@ -1426,6 +1499,7 @@ namespace bgfx { namespace mtl
 		}
 #endif // BGFX_VIDEO_METAL_VP9
 
+#if BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265 || BGFX_VIDEO_METAL_AV1 || BGFX_VIDEO_METAL_VP9
 		for (uint32_t ii = 0; ii < BX_COUNTOF(s_probes); ++ii)
 		{
 			const CodecProbe& probe = s_probes[ii];
@@ -1447,6 +1521,7 @@ namespace bgfx { namespace mtl
 					);
 			}
 		}
+#endif // BGFX_CONFIG_VIDEO_H264 || BGFX_CONFIG_VIDEO_H265 || BGFX_VIDEO_METAL_AV1 || BGFX_VIDEO_METAL_VP9
 
 		if (anySupported)
 		{

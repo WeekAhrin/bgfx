@@ -1083,6 +1083,16 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 				: 0
 				;
 
+			g_caps.supported |= (m_device->supportsFamily(MTL::GPUFamilyApple1) )
+				? BGFX_CAPS_LOCAL_READ
+				: 0
+				;
+
+			g_caps.supported |= (MTL::ArgumentBuffersTier2 <= m_device->argumentBuffersSupport() )
+				? BGFX_CAPS_TEXTURE_BINDLESS
+				: 0
+				;
+
 			g_caps.supported |= m_transientAliasing ? BGFX_CAPS_TEXTURE_ALIASING : 0;
 
 			g_caps.limits.maxTextureLayers = 2048;
@@ -2001,6 +2011,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 
 		void submit(Frame* _render, const ClearQuad& _clearQuad, const MipGen& _mipGen, TextVideoMemBlitter& _textVideoMemBlitter) override;
 
+#if BGFX_CONFIG_DEBUG_TEXT
 		void dbgTextRenderBegin(TextVideoMemBlitter& /*_blitter*/, FrameBufferHandle _handle) override
 		{
 			m_dbgTextFbh = _handle;
@@ -2120,6 +2131,11 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
 		void dbgTextRenderEnd(TextVideoMemBlitter& /*_blitter*/) override
 		{
 		}
+#else
+		void dbgTextRenderBegin(TextVideoMemBlitter& /*_blitter*/, FrameBufferHandle /*_handle*/) override {}
+		void dbgTextRender(TextVideoMemBlitter& /*_blitter*/, uint32_t /*_numIndices*/) override {}
+		void dbgTextRenderEnd(TextVideoMemBlitter& /*_blitter*/) override {}
+#endif // BGFX_CONFIG_DEBUG_TEXT
 
 		bool isDeviceRemoved() override
 		{

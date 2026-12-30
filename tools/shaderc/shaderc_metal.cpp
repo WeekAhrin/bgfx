@@ -240,7 +240,10 @@ namespace bgfx { namespace metal
 		{
 			const Uniform& un = uniforms[ii];
 
-			size += un.regCount*16;
+			if ( (un.type & ~kUniformMask) > UniformType::End)
+			{
+				size += un.regCount*16;
+			}
 
 			uint8_t nameSize = (uint8_t)un.name.getLength();
 			bx::write(_shaderWriter, nameSize, &err);
@@ -255,7 +258,7 @@ namespace bgfx { namespace metal
 
 			BX_TRACE("%s, %s, %d, %d, %d"
 				, un.name.getCPtr()
-				, getUniformTypeName(un.type)
+				, getUniformTypeName(UniformType::Enum(un.type & ~kUniformMask) )
 				, un.num
 				, un.regIndex
 				, un.regCount
@@ -596,12 +599,20 @@ namespace bgfx { namespace metal
 						un.regIndex = uint16_t(offset);
 						un.regCount = un.num;
 
+						const int32_t blockIndex = program->getUniformBlockIndex(ii);
 						switch (program->getUniformType(ii) )
 						{
 						case 0x1404: // GL_INT:
+							if (0 <= blockIndex)
+							{
+								continue;
+							}
 							un.type = UniformType::Sampler;
 							break;
 						case 0x8B52: // GL_FLOAT_VEC4:
+						case 0x8B55: // GL_INT_VEC4:
+						case 0x8B59: // GL_BOOL_VEC4:
+						case 0x8DC8: // GL_UNSIGNED_INT_VEC4:
 							un.type = UniformType::Vec4;
 							break;
 						case 0x8B5B: // GL_FLOAT_MAT3:
@@ -612,6 +623,9 @@ namespace bgfx { namespace metal
 							un.type = UniformType::Mat4;
 							un.regCount *= 4;
 							break;
+						case 0x1405: // GL_UNSIGNED_INT:
+						case 0x8B56: // GL_BOOL:
+							continue;
 						default:
 							un.type = UniformType::End;
 							break;
@@ -711,6 +725,23 @@ namespace bgfx { namespace metal
 						uniforms.add(un);
 					}
 
+					// Reflect subpass_inputs (input attachments) for Metal programmable blending.
+					for (auto& resource : resourcesrefl.subpass_inputs)
+					{
+						const bx::StringView name = toStringView(refl.get_name(resource.id) );
+						const spirv_cross::SPIRType& type = refl.get_type(resource.type_id);
+
+						Uniform un;
+						un.name         = bx::String(name);
+						un.type         = UniformType::Enum(UniformType::Sampler | kUniformSamplerBit | kUniformInputAttachmentBit);
+						un.num          = 0;
+						un.regIndex     = 0;
+						un.regCount     = 0;
+						un.texDimension = spirvDimToTextureDimensionId(uint32_t(type.image.dim), type.image.arrayed, type.image.ms);
+
+						uniforms.add(un);
+					}
+
 					uint16_t size = writeUniformArray(_shaderWriter, uniforms, _options.shaderType == 'f');
 
 					bx::Error err;
@@ -727,6 +758,12 @@ namespace bgfx { namespace metal
 						uint32_t major, minor;
 						getMSLVersion(_version, major, minor, _messageWriter);
 						mslOptions.set_msl_version(major, minor);
+
+						// - Native framebuffer fetch ([[color(N)]]) for SubpassInput / LocalRead
+						if (!resourcesrefl.subpass_inputs.empty() )
+						{
+							mslOptions.use_framebuffer_fetch_subpasses = true;
+						}
 					}
 					msl.set_msl_options(mslOptions);
 

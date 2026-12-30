@@ -9,7 +9,14 @@
 #	include "renderer_d3d11.h"
 #	include "video_d3d11.h"
 
-#	if BGFX_CONFIG_VIDEO_DIRECT3D11
+#	define BGFX_CONFIG_VIDEO_D3D11_ANY_CODEC (0 \
+		|| BGFX_CONFIG_VIDEO_H264               \
+		|| BGFX_CONFIG_VIDEO_H265               \
+		|| BGFX_CONFIG_VIDEO_AV1                \
+		|| BGFX_CONFIG_VIDEO_VP9                \
+		)
+
+#	if BGFX_CONFIG_VIDEO_DIRECT3D11 && BGFX_CONFIG_VIDEO_D3D11_ANY_CODEC
 #		include "video_dxva.h"
 
 namespace bgfx { namespace d3d11
@@ -65,14 +72,22 @@ namespace bgfx { namespace d3d11
 
 			switch (_out.codec)
 			{
+#if BGFX_CONFIG_VIDEO_H264
 			case VideoCodec::H264:
 				_out.guid        = DXVA2_ModeH264_E;
 				_out.numDpbSlots = kNumDpbSlots;
 				break;
-
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 			case VideoCodec::H265: _out.guid = 8 < _out.bitDepth ? DXVA2_ModeHEVC_VLD_Main10       : DXVA2_ModeHEVC_VLD_Main;   break;
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 			case VideoCodec::AV1:  _out.guid = DXVA_ModeAV1_VLD_Profile0;                                                         break;
-			default:               _out.guid = 8 < _out.bitDepth ? DXVA_ModeVP9_VLD_10bit_Profile2 : DXVA_ModeVP9_VLD_Profile0; break;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
+			case VideoCodec::VP9:  _out.guid = 8 < _out.bitDepth ? DXVA_ModeVP9_VLD_10bit_Profile2 : DXVA_ModeVP9_VLD_Profile0; break;
+#endif // BGFX_CONFIG_VIDEO_VP9
+			default:               break;
 			}
 		}
 
@@ -109,23 +124,33 @@ namespace bgfx { namespace d3d11
 			, m_statusReportFeedback(0)
 			, m_initFlags(0)
 			, m_cachedAuBytes(0)
-			, m_codec(VideoCodec::H264)
+			, m_codec(VideoCodec::Count)
+#if BGFX_CONFIG_VIDEO_H264
 			, m_h264ReorderSlot(0)
 			, m_h264FirstPicture(false)
+#endif // BGFX_CONFIG_VIDEO_H264
 		{
 			bx::memSet(m_dpbViews,       0, sizeof(m_dpbViews) );
 			bx::memSet(&m_picture,       0, sizeof(m_picture) );
 			bx::memSet(&m_streamConfig,  0, sizeof(m_streamConfig) );
+#if BGFX_CONFIG_VIDEO_H264
 			bx::memSet(m_spsArray,       0, sizeof(m_spsArray) );
 			bx::memSet(m_ppsArray,       0, sizeof(m_ppsArray) );
 			bx::memSet(m_spsValid,       0, sizeof(m_spsValid) );
 			bx::memSet(m_ppsValid,       0, sizeof(m_ppsValid) );
-			bx::memSet(&m_h265,          0, sizeof(m_h265) );
 			resetH264Dpb(m_h264Dpb);
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
+			bx::memSet(&m_h265,          0, sizeof(m_h265) );
 			resetH265Dpb(m_h265Dpb);
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 			bx::memSet(&m_av1,           0, sizeof(m_av1) );
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 			bx::memSet(&m_vp9,           0, sizeof(m_vp9) );
 			bx::memSet(&m_vp9Sequence,   0, sizeof(m_vp9Sequence) );
+#endif // BGFX_CONFIG_VIDEO_VP9
 			bx::memSet(m_reorderPool,    0, sizeof(m_reorderPool) );
 
 			for (uint32_t ii = 0; ii < kVideoMaxReorderInFlight; ++ii)
@@ -143,10 +168,25 @@ namespace bgfx { namespace d3d11
 			m_cachedAuBytes = (0 != _init.cachedAuBytes) ? _init.cachedAuBytes : (4u << 20);
 			m_auQueue.configure(m_cachedAuBytes, 0 != (m_initFlags & BGFX_VIDEO_DECODER_INIT_RETAIN) );
 
-			if (VideoCodec::H264 != _init.codec
-			&&  VideoCodec::H265 != _init.codec
-			&&  VideoCodec::AV1  != _init.codec
-			&&  VideoCodec::VP9  != _init.codec)
+			bool codecSupported = false;
+			switch (_init.codec)
+			{
+#if BGFX_CONFIG_VIDEO_H264
+			case VideoCodec::H264: codecSupported = true; break;
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
+			case VideoCodec::H265: codecSupported = true; break;
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
+			case VideoCodec::AV1:  codecSupported = true; break;
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
+			case VideoCodec::VP9:  codecSupported = true; break;
+#endif // BGFX_CONFIG_VIDEO_VP9
+			default:               break;
+			}
+
+			if (!codecSupported)
 			{
 				BX_TRACE("VideoDecoderD3D11: codec %d not yet supported on D3D11.", _init.codec);
 				return false;
@@ -162,71 +202,93 @@ namespace bgfx { namespace d3d11
 			m_codec = _init.codec;
 
 			StreamConfig config;
+			bx::memSet(&config, 0, sizeof(config) );
 
-			if (VideoCodec::H265 == m_codec)
+			switch (m_codec)
 			{
-				parseH265ParameterSets(m_h265, _init.parameterSets, _init.parameterSetsSize);
-
-				const h265::SPS* sps = NULL;
-
-				for (uint32_t ii = 0; ii < kVideoMaxH265PpsCount && NULL == sps; ++ii)
+#if BGFX_CONFIG_VIDEO_H265
+			case VideoCodec::H265:
 				{
-					if (isH265PictureDecodable(m_h265, int32_t(ii) ) )
+					parseH265ParameterSets(m_h265, _init.parameterSets, _init.parameterSetsSize);
+
+					const h265::SPS* sps = NULL;
+
+					for (uint32_t ii = 0; ii < kVideoMaxH265PpsCount && NULL == sps; ++ii)
 					{
-						sps = &m_h265.sps[m_h265.pps[ii].pps_seq_parameter_set_id];
+						if (isH265PictureDecodable(m_h265, int32_t(ii) ) )
+						{
+							sps = &m_h265.sps[m_h265.pps[ii].pps_seq_parameter_set_id];
+						}
 					}
-				}
 
-				if (NULL == sps)
+					if (NULL == sps)
+					{
+						BX_TRACE("VideoDecoderD3D11: no decodable H.265 SPS/PPS in parameter sets (8 or 10-bit 4:2:0 only).");
+						return false;
+					}
+
+					makeConfig(config, *sps);
+				}
+				break;
+#endif // BGFX_CONFIG_VIDEO_H265
+
+#if BGFX_CONFIG_VIDEO_AV1
+			case VideoCodec::AV1:
 				{
-					BX_TRACE("VideoDecoderD3D11: no decodable H.265 SPS/PPS in parameter sets (8 or 10-bit 4:2:0 only).");
-					return false;
+					parseAv1ParameterSets(m_av1, _init.parameterSets, _init.parameterSetsSize);
+
+					if (!m_av1.seqValid
+					||  !isAv1SequenceDecodable(m_av1.seq) )
+					{
+						BX_TRACE("VideoDecoderD3D11: no decodable AV1 sequence header in parameter sets (8 or 10-bit 4:2:0 only).");
+						return false;
+					}
+
+					makeConfig(config, m_av1.seq);
 				}
+				break;
+#endif // BGFX_CONFIG_VIDEO_AV1
 
-				makeConfig(config, *sps);
-			}
-			else if (VideoCodec::AV1 == m_codec)
-			{
-				parseAv1ParameterSets(m_av1, _init.parameterSets, _init.parameterSetsSize);
-
-				if (!m_av1.seqValid
-				||  !isAv1SequenceDecodable(m_av1.seq) )
+#if BGFX_CONFIG_VIDEO_VP9
+			case VideoCodec::VP9:
 				{
-					BX_TRACE("VideoDecoderD3D11: no decodable AV1 sequence header in parameter sets (8 or 10-bit 4:2:0 only).");
-					return false;
-				}
+					if (!peekVp9Sequence(_init.parameterSets, _init.parameterSetsSize, m_vp9Sequence)
+					||  !isVp9SequenceDecodable(m_vp9Sequence) )
+					{
+						BX_TRACE("VideoDecoderD3D11: no decodable VP9 key frame in parameter sets (8 or 10-bit 4:2:0 only).");
+						return false;
+					}
 
-				makeConfig(config, m_av1.seq);
-			}
-			else if (VideoCodec::VP9 == m_codec)
-			{
-				if (!peekVp9Sequence(_init.parameterSets, _init.parameterSetsSize, m_vp9Sequence)
-				||  !isVp9SequenceDecodable(m_vp9Sequence) )
+					makeConfig(config, m_vp9Sequence);
+				}
+				break;
+#endif // BGFX_CONFIG_VIDEO_VP9
+
+#if BGFX_CONFIG_VIDEO_H264
+			case VideoCodec::H264:
 				{
-					BX_TRACE("VideoDecoderD3D11: no decodable VP9 key frame in parameter sets (8 or 10-bit 4:2:0 only).");
-					return false;
+					h264::SPS spsActive = {};
+					h264::PPS ppsActive = {};
+
+					if (!parseParameterSets(m_spsArray, BX_COUNTOF(m_spsArray), m_ppsArray, BX_COUNTOF(m_ppsArray), spsActive, ppsActive, _init.parameterSets, _init.parameterSetsSize, m_spsValid, m_ppsValid) )
+					{
+						BX_TRACE("VideoDecoderD3D11: failed to parse SPS/PPS from parameter sets.");
+						return false;
+					}
+
+					if (!isH264SpsDecodable(spsActive) )
+					{
+						BX_TRACE("VideoDecoderD3D11: only 8-bit 4:2:0 (NV12) is supported.");
+						return false;
+					}
+
+					makeConfig(config, spsActive);
 				}
+				break;
+#endif // BGFX_CONFIG_VIDEO_H264
 
-				makeConfig(config, m_vp9Sequence);
-			}
-			else
-			{
-				h264::SPS spsActive = {};
-				h264::PPS ppsActive = {};
-
-				if (!parseParameterSets(m_spsArray, BX_COUNTOF(m_spsArray), m_ppsArray, BX_COUNTOF(m_ppsArray), spsActive, ppsActive, _init.parameterSets, _init.parameterSetsSize, m_spsValid, m_ppsValid) )
-				{
-					BX_TRACE("VideoDecoderD3D11: failed to parse SPS/PPS from parameter sets.");
-					return false;
-				}
-
-				if (!isH264SpsDecodable(spsActive) )
-				{
-					BX_TRACE("VideoDecoderD3D11: only 8-bit 4:2:0 (NV12) is supported.");
-					return false;
-				}
-
-				makeConfig(config, spsActive);
+			default:
+				return false;
 			}
 
 			m_dstWidth  = _width;
@@ -442,10 +504,18 @@ namespace bgfx { namespace d3d11
 				m_nextSlot      = 0;
 				m_currentSlot   = 0;
 
+#if BGFX_CONFIG_VIDEO_H264
 				resetH264Dpb(m_h264Dpb);
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
 				clearH265References(m_h265Dpb);
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
 				resetAv1References(m_av1);
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
 				resetVp9References(m_vp9);
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 				for (uint32_t ii = 0; ii < kVideoMaxReorderInFlight; ++ii)
 				{
@@ -611,35 +681,45 @@ namespace bgfx { namespace d3d11
 			m_nextSlot          = 0;
 			m_currentSlot       = 0;
 
+#if BGFX_CONFIG_VIDEO_H264
 			resetH264Dpb(m_h264Dpb);
-			resetH265Dpb(m_h265Dpb);
-
-			resetAv1References(m_av1);
-			resetVp9References(m_vp9);
-
 			m_h264FirstPicture = true;
+#endif // BGFX_CONFIG_VIDEO_H264
+#if BGFX_CONFIG_VIDEO_H265
+			resetH265Dpb(m_h265Dpb);
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
+			resetAv1References(m_av1);
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
+			resetVp9References(m_vp9);
+#endif // BGFX_CONFIG_VIDEO_VP9
 		}
 
 		bool decodeOneAU(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
-			if (VideoCodec::H265 == m_codec)
+			switch (m_codec)
 			{
-				return decodeOneAuH265(_bitstream, _bitstreamSize, _ptsUs);
+#if BGFX_CONFIG_VIDEO_H265
+			case VideoCodec::H265: return decodeOneAuH265(_bitstream, _bitstreamSize, _ptsUs);
+#endif // BGFX_CONFIG_VIDEO_H265
+#if BGFX_CONFIG_VIDEO_AV1
+			case VideoCodec::AV1:  return decodeOneAuFrames(m_av1, m_av1Frame, _bitstream, _bitstreamSize, _ptsUs);
+#endif // BGFX_CONFIG_VIDEO_AV1
+#if BGFX_CONFIG_VIDEO_VP9
+			case VideoCodec::VP9:  return decodeOneAuVp9(_bitstream, _bitstreamSize, _ptsUs);
+#endif // BGFX_CONFIG_VIDEO_VP9
+#if BGFX_CONFIG_VIDEO_H264
+			case VideoCodec::H264: return decodeOneAuH264(_bitstream, _bitstreamSize, _ptsUs);
+#endif // BGFX_CONFIG_VIDEO_H264
+			default:               break;
 			}
 
-			if (VideoCodec::AV1 == m_codec)
-			{
-				return decodeOneAuFrames(m_av1, m_av1Frame, _bitstream, _bitstreamSize, _ptsUs);
-			}
-
-			if (VideoCodec::VP9 == m_codec)
-			{
-				return decodeOneAuVp9(_bitstream, _bitstreamSize, _ptsUs);
-			}
-
-			return decodeOneAuH264(_bitstream, _bitstreamSize, _ptsUs);
+			BX_UNUSED(_bitstream, _bitstreamSize, _ptsUs);
+			return false;
 		}
 
+#if BGFX_CONFIG_VIDEO_H264
 		bool decodeOneAuH264(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
 			uint32_t offset  = 0;
@@ -735,7 +815,9 @@ namespace bgfx { namespace d3d11
 
 			return true;
 		}
+#endif // BGFX_CONFIG_VIDEO_H264
 
+#if BGFX_CONFIG_VIDEO_H265
 		bool decodeOneAuH265(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
 			H265Picture& pic = m_h265Picture;
@@ -806,7 +888,9 @@ namespace bgfx { namespace d3d11
 
 			return true;
 		}
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1 || BGFX_CONFIG_VIDEO_VP9
 		template <typename StreamT, typename FrameT>
 		bool decodeOneAuFrames(StreamT& _stream, FrameT& _frame, const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
@@ -834,7 +918,9 @@ namespace bgfx { namespace d3d11
 
 			return 0 <= poolIdx;
 		}
+#endif // BGFX_CONFIG_VIDEO_AV1 || BGFX_CONFIG_VIDEO_VP9
 
+#if BGFX_CONFIG_VIDEO_AV1
 		bool decodeFrame(const Av1Frame& _frame, const uint8_t* _bitstream)
 		{
 			const av1::FrameHeader& fh = _frame.fh;
@@ -878,7 +964,9 @@ namespace bgfx { namespace d3d11
 
 			return decodePicture(buffers, BX_COUNTOF(buffers), getDxvaAv1BitstreamSize(_frame), buildBitstream);
 		}
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 		bool decodeOneAuVp9(const uint8_t* _bitstream, uint32_t _bitstreamSize, int64_t _ptsUs)
 		{
 			Vp9Sequence seq;
@@ -938,6 +1026,7 @@ namespace bgfx { namespace d3d11
 
 			return decodePicture(buffers, BX_COUNTOF(buffers), getDxvaVp9BitstreamSize(_frame), buildBitstream);
 		}
+#endif // BGFX_CONFIG_VIDEO_VP9
 
 		template <typename WriteFn>
 		bool writeDecoderBuffer(D3D11_VIDEO_DECODER_BUFFER_DESC& _desc, D3D11_VIDEO_DECODER_BUFFER_TYPE _type, uint32_t _size, const WriteFn& _write)
@@ -1269,6 +1358,7 @@ namespace bgfx { namespace d3d11
 
 		VideoCodec::Enum m_codec;
 
+#if BGFX_CONFIG_VIDEO_H264
 		h264::SPS m_spsArray[kVideoMaxH264SpsCount];
 		h264::PPS m_ppsArray[kVideoMaxH264PpsCount];
 		bool      m_spsValid[kVideoMaxH264SpsCount];
@@ -1280,20 +1370,26 @@ namespace bgfx { namespace d3d11
 		DxvaH264Picture       m_h264Dxva;
 		uint32_t              m_h264ReorderSlot;
 		bool                  m_h264FirstPicture;
+#endif // BGFX_CONFIG_VIDEO_H264
 
-
+#if BGFX_CONFIG_VIDEO_H265
 		H265ParameterSets     m_h265;
 		H265Picture           m_h265Picture;
 		H265Dpb               m_h265Dpb;
 		DXVA_Slice_HEVC_Short m_h265SliceCtl[kVideoMaxH265SlicesPerPicture];
 		DxvaHevcPicture       m_h265Dxva;
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 		Av1Stream           m_av1;
 		Av1Frame            m_av1Frame;
 		DxvaAv1Picture      m_av1Dxva;
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 		Vp9Stream           m_vp9;
 		Vp9Sequence         m_vp9Sequence;
+#endif // BGFX_CONFIG_VIDEO_VP9
 	};
 
 	VideoDecoderD3D11* videoDecoderCreate(const VideoDecoderInit& _init, RendererContextD3D11* _renderer, uint16_t _width, uint16_t _height)
@@ -1346,21 +1442,29 @@ namespace bgfx { namespace d3d11
 
 		static const ProfileEntry s_profiles[] =
 		{
+#if BGFX_CONFIG_VIDEO_H264
 			// H.264
 			{ &DXVA2_ModeH264_E,                VideoCodec::H264, BGFX_CAPS_VIDEO_CODEC_BIT_8  | BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
 			{ &DXVA2_ModeH264_VLD_FGT,          VideoCodec::H264, BGFX_CAPS_VIDEO_CODEC_BIT_8  | BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
+#endif // BGFX_CONFIG_VIDEO_H264
 
+#if BGFX_CONFIG_VIDEO_H265
 			// HEVC / H.265
 			{ &DXVA2_ModeHEVC_VLD_Main,         VideoCodec::H265, BGFX_CAPS_VIDEO_CODEC_BIT_8  | BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
 			{ &DXVA2_ModeHEVC_VLD_Main10,       VideoCodec::H265, BGFX_CAPS_VIDEO_CODEC_BIT_10 | BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
+#endif // BGFX_CONFIG_VIDEO_H265
 
+#if BGFX_CONFIG_VIDEO_AV1
 			// AV1
 			{ &DXVA_ModeAV1_VLD_Profile0,       VideoCodec::AV1,  BGFX_CAPS_VIDEO_CODEC_BIT_8
 			                                                    | BGFX_CAPS_VIDEO_CODEC_BIT_10 | BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
+#endif // BGFX_CONFIG_VIDEO_AV1
 
+#if BGFX_CONFIG_VIDEO_VP9
 			// VP9
 			{ &DXVA_ModeVP9_VLD_Profile0,       VideoCodec::VP9,  BGFX_CAPS_VIDEO_CODEC_BIT_8  | BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
 			{ &DXVA_ModeVP9_VLD_10bit_Profile2, VideoCodec::VP9,  BGFX_CAPS_VIDEO_CODEC_BIT_10 | BGFX_CAPS_VIDEO_CODEC_CHROMA_420 },
+#endif // BGFX_CONFIG_VIDEO_VP9
 		};
 
 		struct DepthEntry

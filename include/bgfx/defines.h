@@ -130,6 +130,7 @@
 #define BGFX_STATE_MSAA                           UINT64_C(0x0100000000000000) //!< Enable MSAA rasterization.
 #define BGFX_STATE_LINEAA                         UINT64_C(0x0200000000000000) //!< Enable line AA rasterization.
 #define BGFX_STATE_CONSERVATIVE_RASTER            UINT64_C(0x0400000000000000) //!< Enable conservative rasterization.
+#define BGFX_STATE_LOCAL_READ_BARRIER             UINT64_C(0x0800000000000000) //!< Emit a tile-local framebuffer/texture read barrier before draw (Reflet opt-in; never part of PSO hash).
 #define BGFX_STATE_NONE                           UINT64_C(0x0000000000000000) //!< No state.
 #define BGFX_STATE_FRONT_CCW                      UINT64_C(0x0000008000000000) //!< Front counter-clockwise (default is clockwise).
 #define BGFX_STATE_BLEND_INDEPENDENT              UINT64_C(0x0000000400000000) //!< Enable blend independent.
@@ -328,6 +329,12 @@
 /// until used, but may disable texture compression on some
 /// hardware.
 #define BGFX_TEXTURE_SRGB_MUTABLE                 UINT64_C(0x0040000000000000)
+
+/// Render target may be bound as a native Vulkan input attachment
+/// (`VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT`). Kept opt-in because setting
+/// INPUT_ATTACHMENT on all render targets disables DCC compression on
+/// AMD RADV NAVI10.
+#define BGFX_TEXTURE_INPUT_ATTACHMENT             UINT64_C(0x0080000000000000)
 
 /**
  * Do not use! Top nibble is reserved for internal texture flags (see bgfx_p.h).
@@ -532,6 +539,9 @@
 #define BGFX_CAPS_VERTEX_ATTRIB_UINT10            UINT64_C(0x0000000000400000) //!< Vertex attribute 10_10_10_2 is supported.
 #define BGFX_CAPS_VIDEO_DECODE                    UINT64_C(0x0000000000800000) //!< Hardware video decode is supported.
 #define BGFX_CAPS_VIEWPORT_LAYER_ARRAY            UINT64_C(0x0000000001000000) //!< Viewport layer is available in vertex shader.
+#define BGFX_CAPS_LOCAL_READ                      UINT64_C(0x0000000080000000) //!< Pixel-local framebuffer read is supported (VK dynamic_rendering_local_read / GL framebuffer_fetch).
+#define BGFX_CAPS_TEXTURE_BARRIER                 UINT64_C(0x0000000100000000) //!< Explicit texture self-dependency barrier is supported (GL_ARB_texture_barrier).
+#define BGFX_CAPS_TEXTURE_BINDLESS                UINT64_C(0x0000000200000000) //!< Bindless texture descriptor indexing is supported.
 
 #define BGFX_CAPS_FORMAT_TEXTURE_NONE             UINT32_C(0x00000000) //!< Texture format is not supported.
 #define BGFX_CAPS_FORMAT_TEXTURE_2D               UINT32_C(0x00000001) //!< Texture format is supported.

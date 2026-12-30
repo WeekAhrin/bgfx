@@ -1764,6 +1764,8 @@ namespace bgfx { namespace d3d12
 			}
 
 			m_presentElapsed = 0;
+			m_swapChainDamageFb = BGFX_INVALID_HANDLE;
+			m_numSwapChainDamageRects = 0;
 
 			{
 				m_mainSwapChain.width  = _init.swapChain.width;
@@ -2068,6 +2070,7 @@ namespace bgfx { namespace d3d12
 					| (m_shaderF16Support ? BGFX_CAPS_SHADER_F16 : 0)
 					| (BX_ENABLED(BX_PLATFORM_WINDOWS) ? BGFX_CAPS_SWAP_CHAIN : 0)
 					| BGFX_CAPS_TEXTURE_CUBE_ARRAY
+					| (D3D12_RESOURCE_BINDING_TIER_2 <= m_options.ResourceBindingTier ? BGFX_CAPS_TEXTURE_BINDLESS : 0)
 					| (m_directAccessSupport ? BGFX_CAPS_TEXTURE_DIRECT_ACCESS : 0)
  					| BGFX_CAPS_TEXTURE_EXTERNAL
 					| (m_variableRateShadingSupport ? BGFX_CAPS_VARIABLE_RATE_SHADING : 0)
@@ -2686,10 +2689,72 @@ namespace bgfx { namespace d3d12
 				}
 #endif // !BX_PLATFORM_LINUX
 
+				auto presentWithOptionalDamage = [&](FrameBufferHandle _fbh, FrameBufferD3D12& _fb) -> HRESULT
+				{
+					if (!_fb.m_needPresent)
+					{
+						return S_OK;
+					}
+
+					const bool useDamage = true
+						&& 0 < m_numSwapChainDamageRects
+						&& _fbh.idx == m_swapChainDamageFb.idx
+						&& 0 == (presentFlags & DXGI_PRESENT_ALLOW_TEARING)
+						;
+
+					if (useDamage && NULL != _fb.m_swapChain)
+					{
+						DXGI_SWAP_CHAIN_DESC1 scDesc = {};
+						const bool hasDesc = SUCCEEDED(_fb.m_swapChain->GetDesc1(&scDesc) );
+						const LONG maxW = hasDesc ? LONG(scDesc.Width)  : LONG(_fb.m_width);
+						const LONG maxH = hasDesc ? LONG(scDesc.Height) : LONG(_fb.m_height);
+
+						RECT dirtyRects[kMaxSwapChainDamageRects];
+						UINT numDirty = 0;
+						for (uint16_t rr = 0; rr < m_numSwapChainDamageRects; ++rr)
+						{
+							const DamageRect& dr = m_swapChainDamageRects[rr];
+							if (0 == dr.width || 0 == dr.height)
+							{
+								continue;
+							}
+							const LONG left   = bx::clamp<LONG>(LONG(dr.x), 0, maxW);
+							const LONG top    = bx::clamp<LONG>(LONG(dr.y), 0, maxH);
+							const LONG right  = bx::clamp<LONG>(LONG(dr.x) + LONG(dr.width),  left, maxW);
+							const LONG bottom = bx::clamp<LONG>(LONG(dr.y) + LONG(dr.height), top,  maxH);
+							if (right > left && bottom > top)
+							{
+								dirtyRects[numDirty++] = { left, top, right, bottom };
+							}
+						}
+
+						if (0 < numDirty)
+						{
+							DXGI_PRESENT_PARAMETERS params = {};
+							params.DirtyRectsCount = numDirty;
+							params.pDirtyRects     = dirtyRects;
+
+							HRESULT presentHr = _fb.m_swapChain->Present1(syncInterval, presentFlags, &params);
+							presentHr = !isLost(presentHr) ? S_OK : presentHr;
+							_fb.m_needPresent = false;
+#if !BX_PLATFORM_LINUX
+							if (NULL != _fb.m_frameLatencyWaitableObject)
+							{
+								WaitForSingleObjectEx( (HANDLE)_fb.m_frameLatencyWaitableObject, 1000, TRUE);
+							}
+#endif // !BX_PLATFORM_LINUX
+							return presentHr;
+						}
+					}
+
+					return _fb.present(syncInterval, presentFlags);
+				};
+
 				for (uint32_t ii = 1, num = m_numWindows; ii < num && SUCCEEDED(hr); ++ii)
 				{
-					FrameBufferD3D12& frameBuffer = m_frameBuffers[m_windows[ii].idx];
-					hr = frameBuffer.present(syncInterval, presentFlags);
+					const FrameBufferHandle fbHandle = m_windows[ii];
+					FrameBufferD3D12& frameBuffer = m_frameBuffers[fbHandle.idx];
+					hr = presentWithOptionalDamage(fbHandle, frameBuffer);
 				}
 
 				FrameBufferD3D12& mainFb = mainFrameBuffer();
@@ -2698,8 +2763,10 @@ namespace bgfx { namespace d3d12
 				&&  mainFb.isSwapChain() )
 				{
 					mainFb.m_needPresent = true;
-					hr = mainFb.present(syncInterval, presentFlags);
+					hr = presentWithOptionalDamage(BGFX_INVALID_HANDLE, mainFb);
 				}
+
+				m_numSwapChainDamageRects = 0;
 
 				const int64_t now = bx::getHPCounter();
 				m_presentElapsed = now - start;
@@ -3562,6 +3629,22 @@ namespace bgfx { namespace d3d12
 
 		void submit(Frame* _render, const ClearQuad& _clearQuad, const MipGen& _mipGen, TextVideoMemBlitter& _textVideoMemBlitter) override;
 
+		void setSwapChainDamageRects(FrameBufferHandle _fb, const DamageRect* _rects, uint16_t _num) override
+		{
+			m_swapChainDamageFb = _fb;
+			if (NULL == _rects
+			||  0 == _num)
+			{
+				m_numSwapChainDamageRects = 0;
+				return;
+			}
+
+			const uint16_t count = bx::min<uint16_t>(_num, uint16_t(kMaxSwapChainDamageRects) );
+			bx::memCopy(m_swapChainDamageRects, _rects, sizeof(DamageRect) * count);
+			m_numSwapChainDamageRects = count;
+		}
+
+#if BGFX_CONFIG_DEBUG_TEXT
 		void dbgTextRenderBegin(TextVideoMemBlitter& _blitter, FrameBufferHandle _handle) override
 		{
 			const FrameBufferD3D12& frameBuffer = getFrameBuffer(_handle);
@@ -3667,6 +3750,11 @@ namespace bgfx { namespace d3d12
 		void dbgTextRenderEnd(TextVideoMemBlitter& /*_blitter*/) override
 		{
 		}
+#else
+		void dbgTextRenderBegin(TextVideoMemBlitter& /*_blitter*/, FrameBufferHandle /*_handle*/) override {}
+		void dbgTextRender(TextVideoMemBlitter& /*_blitter*/, uint32_t /*_numIndices*/) override {}
+		void dbgTextRenderEnd(TextVideoMemBlitter& /*_blitter*/) override {}
+#endif // BGFX_CONFIG_DEBUG_TEXT
 
 		void preReset()
 		{
@@ -5465,6 +5553,9 @@ namespace bgfx { namespace d3d12
 		int64_t m_presentElapsed;
 		uint16_t m_numWindows;
 		FrameBufferHandle m_windows[BGFX_CONFIG_MAX_FRAME_BUFFERS];
+		FrameBufferHandle m_swapChainDamageFb;
+		DamageRect m_swapChainDamageRects[kMaxSwapChainDamageRects];
+		uint16_t m_numSwapChainDamageRects;
 
 		ID3D12Device*       m_device;
 		ID3D12DeviceFactory* m_deviceFactory = NULL;

@@ -357,6 +357,62 @@ typedef double GLdouble;
 #	define GL_MAP_READ_BIT 0x0001
 #endif // GL_MAP_READ_BIT
 
+#ifndef GL_MAP_WRITE_BIT
+#	define GL_MAP_WRITE_BIT 0x0002
+#endif // GL_MAP_WRITE_BIT
+
+#ifndef GL_MAP_PERSISTENT_BIT
+#	define GL_MAP_PERSISTENT_BIT 0x0040
+#endif // GL_MAP_PERSISTENT_BIT
+
+#ifndef GL_MAP_COHERENT_BIT
+#	define GL_MAP_COHERENT_BIT 0x0080
+#endif // GL_MAP_COHERENT_BIT
+
+#ifndef GL_DYNAMIC_STORAGE_BIT
+#	define GL_DYNAMIC_STORAGE_BIT 0x0100
+#endif // GL_DYNAMIC_STORAGE_BIT
+
+#ifndef GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT
+#	define GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT 0x00004000
+#endif // GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT
+
+#ifndef GL_SYNC_GPU_COMMANDS_COMPLETE
+#	define GL_SYNC_GPU_COMMANDS_COMPLETE 0x9117
+#endif // GL_SYNC_GPU_COMMANDS_COMPLETE
+
+#ifndef GL_SYNC_FLUSH_COMMANDS_BIT
+#	define GL_SYNC_FLUSH_COMMANDS_BIT 0x00000001
+#endif // GL_SYNC_FLUSH_COMMANDS_BIT
+
+#ifndef GL_ALREADY_SIGNALED
+#	define GL_ALREADY_SIGNALED 0x911A
+#endif // GL_ALREADY_SIGNALED
+
+#ifndef GL_TIMEOUT_EXPIRED
+#	define GL_TIMEOUT_EXPIRED 0x911B
+#endif // GL_TIMEOUT_EXPIRED
+
+#ifndef GL_CONDITION_SATISFIED
+#	define GL_CONDITION_SATISFIED 0x911C
+#endif // GL_CONDITION_SATISFIED
+
+#ifndef GL_WAIT_FAILED
+#	define GL_WAIT_FAILED 0x911D
+#endif // GL_WAIT_FAILED
+
+#ifndef GL_COLOR
+#	define GL_COLOR 0x1800
+#endif // GL_COLOR
+
+#ifndef GL_DEPTH
+#	define GL_DEPTH 0x1801
+#endif // GL_DEPTH
+
+#ifndef GL_STENCIL
+#	define GL_STENCIL 0x1802
+#endif // GL_STENCIL
+
 #ifndef GL_COMPRESSED_RGB_S3TC_DXT1_EXT
 #	define GL_COMPRESSED_RGB_S3TC_DXT1_EXT 0x83F0
 #endif // GL_COMPRESSED_RGB_S3TC_DXT1_EXT
@@ -1269,6 +1325,18 @@ namespace bgfx
 
 namespace bgfx { namespace gl
 {
+#if BGFX_USE_EGL
+	bool eglSwapBuffersWithDamage(
+		  GlContext& _ctx
+		, SwapChainGL* _swapChain
+		, bool _vsync
+		, const DamageRect* _rects
+		, uint16_t _num
+		, uint32_t _fbWidth
+		, uint32_t _fbHeight
+		);
+#endif // BGFX_USE_EGL
+
 	void dumpExtensions(const char* _extensions);
 
 	void lazyEnableVertexAttribArray(GLuint index);
@@ -1436,25 +1504,7 @@ namespace bgfx { namespace gl
 			GL_CHECK(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0) );
 		}
 
-		void update(uint32_t _offset, uint32_t _size, void* _data, bool _discard = false)
-		{
-			BX_ASSERT(0 != m_id, "Updating invalid index buffer.");
-
-			if (_discard)
-			{
-				// orphan buffer...
-				destroy();
-				create(m_size, NULL, m_flags);
-			}
-
-			GL_CHECK(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_id) );
-			GL_CHECK(glBufferSubData(GL_ELEMENT_ARRAY_BUFFER
-				, _offset
-				, _size
-				, _data
-				) );
-			GL_CHECK(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0) );
-		}
+		void update(uint32_t _offset, uint32_t _size, void* _data, bool _discard = false);
 
 		void destroy();
 
@@ -1491,25 +1541,7 @@ namespace bgfx { namespace gl
 			GL_CHECK(glBindBuffer(m_target, 0) );
 		}
 
-		void update(uint32_t _offset, uint32_t _size, void* _data, bool _discard = false)
-		{
-			BX_ASSERT(0 != m_id, "Updating invalid vertex buffer.");
-
-			if (_discard)
-			{
-				// orphan buffer...
-				destroy();
-				create(m_size, NULL, m_layoutHandle, 0);
-			}
-
-			GL_CHECK(glBindBuffer(m_target, m_id) );
-			GL_CHECK(glBufferSubData(m_target
-				, _offset
-				, _size
-				, _data
-				) );
-			GL_CHECK(glBindBuffer(m_target, 0) );
-		}
+		void update(uint32_t _offset, uint32_t _size, void* _data, bool _discard = false);
 
 		void destroy();
 
@@ -1640,6 +1672,7 @@ namespace bgfx { namespace gl
 		void resolve(const Rect& _rect);
 		void discard(uint16_t _flags);
 		bool isSrgbWrite() const;
+		bool hasTransientAttachment() const;
 
 		void createSwapChainFbo(const SwapChain& _desc);
 		void destroySwapChainFbo();
@@ -1674,6 +1707,10 @@ namespace bgfx { namespace gl
 			: m_id(0)
 			, m_numSamplerTargets(0)
 			, m_constantBuffer(NULL)
+			, m_userUniforms(NULL)
+			, m_numUserUniforms(0)
+			, m_maxUserUniforms(0)
+			, m_resolvedEpoch(0)
 			, m_numPredefined(0)
 			, m_fragDataMask(UINT8_MAX)
 			, m_pointSize(false)
@@ -1681,18 +1718,78 @@ namespace bgfx { namespace gl
 			, m_uintAttribMask(0)
 		{
 			m_instanceData[0] = -1;
+#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+			resetUniformCache();
+#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
 		}
 
 		void create(const ShaderGL& _vsh, const ShaderGL& _fsh);
 		void destroy();
 		void init();
+		void addUserUniform(const char* _name, uint8_t _type, uint16_t _num, uint32_t _loc, GLenum _samplerTarget);
+		bool resolveUniforms();
+		bool resolveUniformsSlow();
+
+		struct UserUniform
+		{
+			char     name[64];
+			uint32_t loc;
+			GLenum   samplerTarget;
+			uint16_t num;
+			uint8_t  type;
+		};
 
 		void bindAttributesBegin();
-		void bindAttributes(const VertexLayout& _layout, uint32_t _baseVertex = 0, bool _lastStream = true);
+		void bindAttributes(const VertexLayout& _layout, uint32_t _baseVertex = 0, bool _lastStream = true, uint32_t _byteOffset = 0);
 		void bindInstanceData(uint32_t _stride, uint32_t _baseVertex = 0) const;
 		void bindAttributesEnd();
 		void unbindInstanceData() const;
 		void unbindAttributes();
+
+#if BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
+		static constexpr uint32_t kMaxInlineUniformCacheSlots = 64;
+		static constexpr uint32_t kUniformCacheMaxBytes     = 64;
+
+		struct UniformCacheEntry
+		{
+			uint32_t loc;
+			uint16_t size;
+			uint8_t  type;
+			uint8_t  pad;
+			uint8_t  data[kUniformCacheMaxBytes];
+		};
+
+		void resetUniformCache()
+		{
+			bx::memSet(m_uniformCache, 0, sizeof(m_uniformCache) );
+		}
+
+		bool shouldUploadUniform(uint32_t _loc, uint8_t _type, const void* _data, uint32_t _size)
+		{
+			if (0 == _size
+			||  _size > kUniformCacheMaxBytes)
+			{
+				return true;
+			}
+
+			UniformCacheEntry& entry = m_uniformCache[_loc & (kMaxInlineUniformCacheSlots - 1)];
+			if (entry.type == _type
+			&&  entry.loc  == _loc
+			&&  entry.size == uint16_t(_size)
+			&&  0 == bx::memCmp(entry.data, _data, _size) )
+			{
+				return false;
+			}
+
+			entry.loc  = _loc;
+			entry.size = uint16_t(_size);
+			entry.type = _type;
+			bx::memCopy(entry.data, _data, _size);
+			return true;
+		}
+
+		UniformCacheEntry m_uniformCache[kMaxInlineUniformCacheSlots];
+#endif // BGFX_CONFIG_REFLET_GL_FAST_SUBMIT
 
 		GLuint m_id;
 
@@ -1717,6 +1814,10 @@ namespace bgfx { namespace gl
 		uint8_t m_numSamplerTargets;
 
 		UniformBuffer* m_constantBuffer;
+		UserUniform* m_userUniforms;
+		uint16_t m_numUserUniforms;
+		uint16_t m_maxUserUniforms;
+		uint32_t m_resolvedEpoch;
 		PredefinedUniform m_predefined[PredefinedUniform::Count];
 		uint8_t m_numPredefined;
 		uint8_t m_fragDataMask;

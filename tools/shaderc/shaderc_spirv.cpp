@@ -26,6 +26,7 @@ BX_PRAGMA_DIAGNOSTIC_IGNORED_CLANG_GCC("-Wshadow") // warning: declaration of 'u
 #include <ShaderLang.h>
 #include <Types.h>
 #include <ResourceLimits.h>
+#include <glslang/MachineIndependent/localintermediate.h>
 #include <SPIRV/GlslangToSpv.h>
 #include <SPIRV/SpvTools.h>
 #include <spirv-tools/optimizer.hpp>
@@ -204,6 +205,8 @@ namespace bgfx { namespace spirv
 				? bgfx::TextureDimension::DimensionCubeArray
 				: bgfx::TextureDimension::DimensionCube
 				;
+		case spv::Dim::DimSubpassData:
+			return bgfx::TextureDimension::Dimension2D;
 		default:
 			BX_ASSERT(false, "Unknown texture dimension %d", _dim);
 			return bgfx::TextureDimension::Dimension2D;
@@ -346,7 +349,8 @@ namespace bgfx { namespace spirv
 		{
 			const Uniform& un = uniforms[ii];
 
-			if ( (un.type & ~kUniformMask) > UniformType::End)
+			if ( (un.type & ~kUniformMask) > UniformType::End
+			&&   0 == (un.type & kUniformPushConstantBit) )
 			{
 				size = bx::max(size, (uint16_t)(un.regIndex + un.regCount*16) );
 			}
@@ -472,6 +476,7 @@ namespace bgfx { namespace spirv
 			);
 
 		shader->setEntryPoint("main");
+		shader->setPreamble("#define NonUniformResourceIndex(_x) (_x)\n");
 		shader->setAutoMapBindings(true);
 		shader->setEnvInput(glslang::EShSourceHlsl, stage, glslang::EShClientVulkan, s_GLSL_VULKAN_CLIENT_VERSION);
 		shader->setEnvClient(glslang::EShClientVulkan, getGlslangTargetVulkanVersion(_version, _messageWriter));
@@ -480,6 +485,7 @@ namespace bgfx { namespace spirv
 		// Reserve two spots for the stage UBOs
 		shader->setShiftBinding(glslang::EResUbo, (stage == EShLanguage::EShLangFragment ? kSpirvFragmentBinding : kSpirvVertexBinding));
 		shader->setShiftBinding(glslang::EResTexture, kSpirvBindShift);
+		shader->setShiftBindingForSet(glslang::EResTexture, 0, 1);
 		shader->setShiftBinding(glslang::EResSampler, kSpirvBindShift + kSpirvSamplerShift);
 		shader->setShiftBinding(glslang::EResSsbo, kSpirvBindShift);
 		shader->setShiftBinding(glslang::EResImage, kSpirvBindShift);
@@ -564,6 +570,7 @@ namespace bgfx { namespace spirv
 				{
 					// first time through, we just find unused uniforms and get rid of them
 					bx::StringBuilder output;
+					bool anyMoved = false;
 
 					struct Uniform
 					{
@@ -623,6 +630,7 @@ namespace bgfx { namespace spirv
 								output.add(bx::StringView(str.getTerm(), strLine.getTerm() ) );
 								output.add("\n");
 								moved = true;
+								anyMoved = true;
 							}
 							else if (!sampler)
 							{
@@ -631,6 +639,7 @@ namespace bgfx { namespace spirv
 								uniform.decl = bx::String(strLine);
 								uniforms.add(uniform);
 								moved = true;
+								anyMoved = true;
 							}
 						}
 
@@ -641,23 +650,29 @@ namespace bgfx { namespace spirv
 						}
 					}
 
-					bx::StringBuilder uniformBlock;
-					uniformBlock.add("cbuffer UniformBlock\n");
-					uniformBlock.add("{\n");
-
-					for (const Uniform& uniform : uniforms)
+					if (anyMoved)
 					{
-						uniformBlock.add(bx::strSubstr(uniform.decl, 7 /* uniform */) );
-						uniformBlock.add("\n");
+						bx::StringBuilder uniformBlock;
+						if (0 < uniforms.getCount() )
+						{
+							uniformBlock.add("cbuffer UniformBlock\n");
+							uniformBlock.add("{\n");
+
+							for (const Uniform& uniform : uniforms)
+							{
+								uniformBlock.add(bx::strSubstr(uniform.decl, 7 /* uniform */) );
+								uniformBlock.add("\n");
+							}
+
+							uniformBlock.add("};\n");
+						}
+						uniformBlock.add(output.getView() );
+
+						// recompile with the unused uniforms converted to statics
+						delete program;
+						delete shader;
+						return compile(_options, _version, uniformBlock.getView(), _shaderWriter, _messageWriter, false);
 					}
-
-					uniformBlock.add("};\n");
-					uniformBlock.add(output.getView() );
-
-					// recompile with the unused uniforms converted to statics
-					delete program;
-					delete shader;
-					return compile(_options, _version, uniformBlock.getView(), _shaderWriter, _messageWriter, false);
 				}
 
 				UniformArray uniforms;
@@ -711,10 +726,17 @@ namespace bgfx { namespace spirv
 						switch (program->getUniformType(ii) )
 						{
 						case 0x1404: // GL_INT:
+							if (0 <= blockIndex)
+							{
+								continue;
+							}
 							un.type = UniformType::Sampler;
 							break;
 
 						case 0x8B52: // GL_FLOAT_VEC4:
+						case 0x8B55: // GL_INT_VEC4:
+						case 0x8B59: // GL_BOOL_VEC4:
+						case 0x8DC8: // GL_UNSIGNED_INT_VEC4:
 							un.type = UniformType::Vec4;
 							break;
 
@@ -728,6 +750,8 @@ namespace bgfx { namespace spirv
 							un.regCount *= 4;
 							break;
 
+						case 0x1405: // GL_UNSIGNED_INT:
+						case 0x8B56: // GL_BOOL:
 						default:
 							continue;
 						}
@@ -742,6 +766,85 @@ namespace bgfx { namespace spirv
 				}
 
 				glslang::TIntermediate* intermediate = program->getIntermediate(stage);
+				if (NULL != intermediate && NULL != intermediate->getTreeRoot() )
+				{
+					class FixBindlessAndNonUniformTraverser final : public glslang::TIntermTraverser
+					{
+					public:
+						void fixBindlessSymbol(glslang::TIntermSymbol* _sym)
+						{
+							if (NULL == _sym)
+							{
+								return;
+							}
+
+							const glslang::TType& t = _sym->getType();
+							if (!t.isArray()
+							||  t.getBasicType() != glslang::EbtSampler
+							||  !t.getQualifier().hasSet()
+							||  t.getQualifier().layoutSet != 1)
+							{
+								return;
+							}
+
+							const long long symId = _sym->getId();
+							for (long long seen : m_fixedIds)
+							{
+								if (seen == symId)
+								{
+									return;
+								}
+							}
+							m_fixedIds.push_back(symId);
+
+							glslang::TType& wt = _sym->getWritableType();
+							// glslang ignores setShiftBindingForSet(..., 0, 1) as a no-op, so
+							// undo kSpirvBindShift on Set-1 bindless texture arrays here.
+							if (wt.getQualifier().hasBinding()
+							&&  wt.getQualifier().layoutBinding >= int(kSpirvBindShift) )
+							{
+								wt.getQualifier().layoutBinding -= int(kSpirvBindShift);
+							}
+							// Ensure Set-1 bindless arrays stay unsized (OpTypeRuntimeArray)
+							// even if glslang assigned an implicit size of 1 during HLSL link.
+							if (wt.isImplicitlySizedArray() || wt.getOuterArraySize() <= 1)
+							{
+								wt.changeOuterArraySize(glslang::UnsizedArraySize);
+							}
+						}
+
+						void visitSymbol(glslang::TIntermSymbol* _sym) override
+						{
+							fixBindlessSymbol(_sym);
+						}
+
+						bool visitBinary(glslang::TVisit, glslang::TIntermBinary* _node) override
+						{
+							if (glslang::EOpIndexIndirect == _node->getOp()
+							&&  NULL != _node->getLeft()
+							&&  NULL != _node->getRight() )
+							{
+								fixBindlessSymbol(_node->getLeft()->getAsSymbolNode() );
+								const glslang::TType& leftType = _node->getLeft()->getType();
+								const bool isBindlessTexture = leftType.isArray()
+									&& leftType.getBasicType() == glslang::EbtSampler
+									&& ((leftType.getQualifier().hasSet() && leftType.getQualifier().layoutSet == 1)
+										|| leftType.isUnsizedArray() );
+								if (isBindlessTexture)
+								{
+									_node->getRight()->getWritableType().getQualifier().nonUniform = true;
+								}
+							}
+							return true;
+						}
+
+						std::vector<long long> m_fixedIds;
+					};
+
+					FixBindlessAndNonUniformTraverser traverser;
+					intermediate->getTreeRoot()->traverse(&traverser);
+				}
+
 				bx::ArrayT<uint32_t> spirv;
 
 				glslang::SpvOptions options;
@@ -815,15 +918,35 @@ namespace bgfx { namespace spirv
 							name.set(name.getPtr(), name.getTerm() - 7);
 						}
 
-						uint32_t binding_index = refl.get_decoration(resource.id, spv::Decoration::DecorationBinding);
+						const uint32_t set_index     = refl.get_decoration(resource.id, spv::Decoration::DecorationDescriptorSet);
+						const uint32_t binding_index = refl.get_decoration(resource.id, spv::Decoration::DecorationBinding);
 
 						auto imageType = refl.get_type(resource.base_type_id).image;
 						auto componentType = refl.get_type(imageType.type).basetype;
 
+						if (1 == set_index)
+						{
+							Uniform un;
+							un.name = bx::String(name);
+							un.type = UniformType::Enum(UniformType::Sampler
+									| kUniformSamplerBit
+									| kUniformBindlessBit
+									);
+							un.num = 0;
+							un.texComponent = textureComponentTypeToId(SpirvCrossBaseTypeToFormatType(componentType, imageType.depth) );
+							un.texDimension = textureDimensionToId(SpirvDimToTextureViewDimension(imageType.dim, imageType.arrayed, imageType.ms) );
+							un.texFormat = uint16_t(s_textureFormats[imageType.format]);
+							un.regIndex = uint16_t(binding_index);
+							un.regCount = 0;
+							uniforms.add(un);
+							continue;
+						}
+
 						bool isCompareSampler = false;
 						for (auto& sampler : resourcesrefl.separate_samplers)
 						{
-							if (binding_index + 16 == refl.get_decoration(sampler.id, spv::Decoration::DecorationBinding) )
+							if (1 != refl.get_decoration(sampler.id, spv::Decoration::DecorationDescriptorSet)
+							&&  binding_index + 16 == refl.get_decoration(sampler.id, spv::Decoration::DecorationBinding) )
 							{
 								const bx::StringView samplerName = toStringView(refl.get_name(sampler.id) );
 								isCompareSampler = refl.variable_is_depth_or_compare(sampler.id) || !bx::strFind(samplerName, "Comparison").isEmpty();
@@ -844,6 +967,100 @@ namespace bgfx { namespace spirv
 
 						un.regIndex = uint16_t(binding_index);
 						un.regCount = 0; // unused
+
+						uniforms.add(un);
+					}
+
+					// Emit sampler uniforms for Set-0 separate samplers whose paired separate_image
+					// was dead-code-eliminated (e.g. bindless shaders sampling Set-1 Texture2D[]
+					// with Set-0 s_0Sampler state).
+					for (auto& sampler : resourcesrefl.separate_samplers)
+					{
+						if (0 != refl.get_decoration(sampler.id, spv::Decoration::DecorationDescriptorSet) )
+						{
+							continue;
+						}
+
+						const uint32_t sampler_binding = refl.get_decoration(sampler.id, spv::Decoration::DecorationBinding);
+						if (sampler_binding < 16)
+						{
+							continue;
+						}
+
+						const uint32_t paired_binding = sampler_binding - 16;
+						bool has_paired_image = false;
+						for (auto& img : resourcesrefl.separate_images)
+						{
+							if (0 == refl.get_decoration(img.id, spv::Decoration::DecorationDescriptorSet)
+							&&  paired_binding == refl.get_decoration(img.id, spv::Decoration::DecorationBinding) )
+							{
+								has_paired_image = true;
+								break;
+							}
+						}
+						if (!has_paired_image)
+						{
+							for (auto& sub : resourcesrefl.subpass_inputs)
+							{
+								if (paired_binding == refl.get_decoration(sub.id, spv::Decoration::DecorationBinding) )
+								{
+									has_paired_image = true;
+									break;
+								}
+							}
+						}
+						if (has_paired_image)
+						{
+							continue;
+						}
+
+						bx::StringView name = toStringView(refl.get_name(sampler.id) );
+						if (name.getLength() > 7
+						&&  bx::hasSuffix(name, "Sampler") )
+						{
+							name.set(name.getPtr(), name.getTerm() - 7);
+						}
+
+						const bx::StringView samplerName = toStringView(refl.get_name(sampler.id) );
+						const bool isCompareSampler = refl.variable_is_depth_or_compare(sampler.id)
+							|| !bx::strFind(samplerName, "Comparison").isEmpty();
+
+						Uniform un;
+						un.name = bx::String(name);
+						un.type = UniformType::Enum(UniformType::Sampler
+								| kUniformSamplerBit
+								| (isCompareSampler ? kUniformCompareBit : 0)
+								);
+						un.texComponent = textureComponentTypeToId(TextureComponentType::Float);
+						un.texDimension = textureDimensionToId(bgfx::TextureDimension::Dimension2D);
+						un.texFormat = uint16_t(bgfx::TextureFormat::Unknown);
+						un.regIndex = uint16_t(paired_binding);
+						un.regCount = 0;
+
+						uniforms.add(un);
+					}
+
+					// Loop through the subpass_inputs (input attachments), and extract the uniform names:
+					for (auto& resource : resourcesrefl.subpass_inputs)
+					{
+						const bx::StringView name = toStringView(refl.get_name(resource.id) );
+						const uint32_t binding_index = refl.get_decoration(resource.id, spv::Decoration::DecorationBinding);
+
+						auto imageType = refl.get_type(resource.base_type_id).image;
+						auto componentType = refl.get_type(imageType.type).basetype;
+
+						Uniform un;
+						un.name = bx::String(name);
+						un.type = UniformType::Enum(UniformType::Sampler
+								| kUniformSamplerBit
+								| kUniformInputAttachmentBit
+								);
+						un.num = 0;
+						un.texComponent = textureComponentTypeToId(SpirvCrossBaseTypeToFormatType(componentType, imageType.depth) );
+						un.texDimension = textureDimensionToId(SpirvDimToTextureViewDimension(imageType.dim, imageType.arrayed, imageType.ms) );
+						un.texFormat = uint16_t(s_textureFormats[imageType.format]);
+						un.regIndex = uint16_t(binding_index);
+						un.regCount = 0;
 
 						uniforms.add(un);
 					}
@@ -901,31 +1118,81 @@ namespace bgfx { namespace spirv
 						uniforms.add(un);
 					}
 
-					uint16_t size = writeUniformArray(_shaderWriter, uniforms, _options.shaderType == 'f');
-
-					uint32_t shaderSize = spirv.getCount() * sizeof(uint32_t);
-					bx::write(_shaderWriter, shaderSize, &err);
-					bx::write(_shaderWriter, spirv.getPtr(), shaderSize, &err);
-					uint8_t nul = 0;
-					bx::write(_shaderWriter, nul, &err);
-
-					const uint8_t numAttr = (uint8_t)program->getNumLiveAttributes();
-					bx::write(_shaderWriter, numAttr, &err);
-
-					for (uint8_t ii = 0; ii < numAttr; ++ii)
+					// Reflect [[vk::push_constant]] blocks (<= 128 B, aligned to 16 B) as a single
+					// Vec4 uniform flagged with kUniformPushConstantBit (no Set-0 UBO binding).
+					if (1 < resourcesrefl.push_constant_buffers.size() )
 					{
-						bgfx::Attrib::Enum attr = toAttribEnum(program->getAttributeName(ii) );
-						if (bgfx::Attrib::Count != attr)
+						bx::write(_messageWriter, &messageErr
+							, "Error: Multiple push constant blocks are not supported.\n"
+							);
+						compiled = false;
+					}
+					else
+					{
+						for (auto& resource : resourcesrefl.push_constant_buffers)
 						{
-							bx::write(_shaderWriter, bgfx::attribToId(attr), &err);
-						}
-						else
-						{
-							bx::write(_shaderWriter, toInstanceDataId(program->getAttributeName(ii) ), &err);
+							const spirv_cross::SPIRType& blockType = refl.get_type(resource.base_type_id);
+							const uint32_t rawSize  = uint32_t(refl.get_declared_struct_size(blockType) );
+							const uint32_t byteSize = bx::alignUp(rawSize, 16);
+
+							if (0 == byteSize || 128 < byteSize)
+							{
+								bx::write(_messageWriter, &messageErr
+									, "Error: Push constant block size (%u bytes) must be in [1, 128].\n"
+									, rawSize
+									);
+								compiled = false;
+								break;
+							}
+
+							bx::StringView name("u_p");
+							if (1 == blockType.member_types.size() )
+							{
+								const std::string& memberName = refl.get_member_name(resource.base_type_id, 0);
+								if (!memberName.empty() )
+								{
+									name = toStringView(memberName);
+								}
+							}
+
+							Uniform un;
+							un.name     = bx::String(name);
+							un.type     = UniformType::Enum(UniformType::Vec4 | kUniformPushConstantBit);
+							un.num      = uint16_t(byteSize / 16);
+							un.regIndex = 0;
+							un.regCount = un.num;
+							uniforms.add(un);
 						}
 					}
 
-					bx::write(_shaderWriter, size, &err);
+					if (compiled)
+					{
+						uint16_t size = writeUniformArray(_shaderWriter, uniforms, _options.shaderType == 'f');
+
+						uint32_t shaderSize = spirv.getCount() * sizeof(uint32_t);
+						bx::write(_shaderWriter, shaderSize, &err);
+						bx::write(_shaderWriter, spirv.getPtr(), shaderSize, &err);
+						uint8_t nul = 0;
+						bx::write(_shaderWriter, nul, &err);
+
+						const uint8_t numAttr = (uint8_t)program->getNumLiveAttributes();
+						bx::write(_shaderWriter, numAttr, &err);
+
+						for (uint8_t ii = 0; ii < numAttr; ++ii)
+						{
+							bgfx::Attrib::Enum attr = toAttribEnum(program->getAttributeName(ii) );
+							if (bgfx::Attrib::Count != attr)
+							{
+								bx::write(_shaderWriter, bgfx::attribToId(attr), &err);
+							}
+							else
+							{
+								bx::write(_shaderWriter, toInstanceDataId(program->getAttributeName(ii) ), &err);
+							}
+						}
+
+						bx::write(_shaderWriter, size, &err);
+					}
 				}
 			}
 		}

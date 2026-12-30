@@ -1,3 +1,5 @@
+> **Reflet Fork (`reflet` branch):** Custom `bgfx` fork maintained for [Reflet](https://github.com/reflet-cpp/reflet) and [reflet-buildtools](https://github.com/reflet-cpp/reflet-buildtools). See [docs/reflet.md](docs/reflet.md) for base commit, backend optimizations, `shaderc` extensions, and `BGFX_CONFIG_REFLET_*` flags.
+
 <p align="center">
 <img src="https://repository-images.githubusercontent.com/3925242/a4566200-912a-11ea-984f-c387546a3126">
 </p>

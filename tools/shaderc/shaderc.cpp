@@ -391,7 +391,7 @@ namespace bgfx
 
 	const char* getUniformTypeName(UniformType::Enum _enum)
 	{
-		const uint32_t idx = _enum & ~(kUniformFragmentBit|kUniformSamplerBit);
+		const uint32_t idx = _enum & ~kUniformMask;
 		if (idx < UniformType::Count)
 		{
 			return s_uniformTypeName[idx*2+0];
@@ -1557,10 +1557,10 @@ namespace bgfx
 					typen = nextWord(parse);
 				}
 
-				if (0 == bx::strCmp(typen, "flat", 4)
-				||  0 == bx::strCmp(typen, "smooth", 6)
-				||  0 == bx::strCmp(typen, "noperspective", 13)
-				||  0 == bx::strCmp(typen, "centroid", 8) )
+				if (0 == bx::strCmp(typen, "flat")
+				||  0 == bx::strCmp(typen, "smooth")
+				||  0 == bx::strCmp(typen, "noperspective")
+				||  0 == bx::strCmp(typen, "centroid") )
 				{
 					interpolation = typen;
 
@@ -2523,6 +2523,23 @@ namespace bgfx
 								|| !bx::strFind(preprocessedInput, "layout(std430").isEmpty()
 								|| !bx::strFind(preprocessedInput, "image2D").isEmpty()
 								;
+
+							const bool usesFlatVarying = false
+								|| !bx::findIdentifierMatch(preprocessedInput, "flat").isEmpty()
+								;
+
+							if (usesFlatVarying)
+							{
+								if (glsl_profile < 130)
+								{
+									glsl_profile = 130;
+								}
+
+								if (0 != esslVersion)
+								{
+									esslVersion = bx::max<uint32_t>(esslVersion, 300);
+								}
+							}
 
 							if (usesImagesOrStorageBuffers
 							||  usesBitsToEncoders)
