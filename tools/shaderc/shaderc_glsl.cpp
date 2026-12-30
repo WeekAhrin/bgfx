@@ -213,22 +213,27 @@ namespace bgfx { namespace glsl
 				spirv.set(bx::ArrayViewT<uint32_t>(generated.data(), uint32_t(generated.size() ) ) );
 			}
 
-			spvtools::Optimizer opt(SPV_ENV_OPENGL_4_5);
+			const bool usesRefletFbFetch = es && !bx::strFind(_code, "@reflet-gl-fbfetch").isEmpty();
 
-			opt.SetMessageConsumer(
-				[_messageWriter, &messageErr](spv_message_level_t, const char*, const spv_position_t&, const char* _message)
-				{
-					bx::write(_messageWriter, &messageErr, "%s\n", _message);
-				});
-
-			opt.RegisterPerformancePasses();
-
+			if (!usesRefletFbFetch)
 			{
-				std::vector<uint32_t> optimized;
+				spvtools::Optimizer opt(SPV_ENV_OPENGL_4_5);
 
-				if (opt.Run(spirv.getPtr(), spirv.getCount(), &optimized) )
+				opt.SetMessageConsumer(
+					[_messageWriter, &messageErr](spv_message_level_t, const char*, const spv_position_t&, const char* _message)
+					{
+						bx::write(_messageWriter, &messageErr, "%s\n", _message);
+					});
+
+				opt.RegisterPerformancePasses();
+
 				{
-					spirv.set(bx::ArrayViewT<uint32_t>(optimized.data(), uint32_t(optimized.size() ) ) );
+					std::vector<uint32_t> optimized;
+
+					if (opt.Run(spirv.getPtr(), spirv.getCount(), &optimized) )
+					{
+						spirv.set(bx::ArrayViewT<uint32_t>(optimized.data(), uint32_t(optimized.size() ) ) );
+					}
 				}
 			}
 
@@ -331,6 +336,34 @@ namespace bgfx { namespace glsl
 			}
 
 			bx::StringBuilder finalSource;
+			bx::StringBuilder rewrittenFbFetch;
+			if (usesRefletFbFetch)
+			{
+				if (bx::strFind(source, "GL_EXT_shader_framebuffer_fetch").isEmpty() )
+				{
+					finalSource.add("#extension GL_EXT_shader_framebuffer_fetch : require\n");
+				}
+				bx::LineReader outReader(source);
+				while (!outReader.isDone() )
+				{
+					const bx::StringView line = outReader.next();
+					const bx::StringView outPos = bx::strFind(line, "out ");
+					const bx::StringView fragPos = bx::strFind(line, "bgfx_FragColor;");
+					if (!outPos.isEmpty() && !fragPos.isEmpty() && outPos.getPtr() < fragPos.getPtr() )
+					{
+						rewrittenFbFetch.add(bx::StringView(line.getPtr(), outPos.getPtr()) );
+						rewrittenFbFetch.add("inout ");
+						rewrittenFbFetch.add(bx::StringView(outPos.getPtr() + 4, line.getTerm()) );
+						rewrittenFbFetch.add("\n");
+					}
+					else
+					{
+						rewrittenFbFetch.add(line);
+						rewrittenFbFetch.add("\n");
+					}
+				}
+				source = rewrittenFbFetch.getView();
+			}
 			if (usesExtFbFetch
 			&&  bx::strFind(source, "GL_EXT_shader_framebuffer_fetch").isEmpty() )
 			{

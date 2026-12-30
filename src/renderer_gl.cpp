@@ -869,8 +869,8 @@ namespace bgfx { namespace gl
 		{ "APPLE_texture_format_BGRA8888",            false,                                    true  },
 		{ "APPLE_texture_max_level",                  false,                                    true  },
 
-		{ "ARB_buffer_storage",                       BGFX_CONFIG_RENDERER_OPENGL >= 44,        true  },
-		{ "ARB_clip_control",                         BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
+		{ "ARB_buffer_storage",                       false,                                    true  },
+		{ "ARB_clip_control",                         false,                                    true  },
 		{ "ARB_compute_shader",                       BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
 		{ "ARB_conservative_depth",                   BGFX_CONFIG_RENDERER_OPENGL >= 42,        true  },
 		{ "ARB_copy_image",                           BGFX_CONFIG_RENDERER_OPENGL >= 42,        true  },
@@ -878,7 +878,7 @@ namespace bgfx { namespace gl
 		{ "ARB_debug_output",                         BGFX_CONFIG_RENDERER_OPENGL >= 43,        true  },
 		{ "ARB_depth_buffer_float",                   BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
 		{ "ARB_depth_clamp",                          BGFX_CONFIG_RENDERER_OPENGL >= 32,        true  },
-		{ "ARB_direct_state_access",                  BGFX_CONFIG_RENDERER_OPENGL >= 45,        true  },
+		{ "ARB_direct_state_access",                  false,                                    true  },
 		{ "ARB_draw_buffers_blend",                   BGFX_CONFIG_RENDERER_OPENGL >= 40,        true  },
 		{ "ARB_draw_indirect",                        BGFX_CONFIG_RENDERER_OPENGL >= 40,        true  },
 		{ "ARB_draw_instanced",                       BGFX_CONFIG_RENDERER_OPENGL >= 33,        true  },
@@ -3325,6 +3325,8 @@ namespace bgfx { namespace gl
 						);
 				}
 
+				const int glVer = BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL) ? getGLVersion(m_version, "") : 0;
+
 				if constexpr (!BX_ENABLED(BGFX_CONFIG_GL_NORMALIZE_NDC_CONVENTIONS) )
 				{
 					g_caps.homogeneousDepth = true;
@@ -3334,7 +3336,7 @@ namespace bgfx { namespace gl
 				{
 					m_clipControl = true
 						&& BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
-						&& s_extension[Extension::ARB_clip_control].m_supported
+						&& (s_extension[Extension::ARB_clip_control].m_supported || 45 <= glVer)
 						&& NULL != glClipControl
 						;
 					setClipControl();
@@ -3356,7 +3358,7 @@ namespace bgfx { namespace gl
 				m_dsaSupport = true
 					&& BX_ENABLED(BGFX_CONFIG_RENDERER_OPENGL)
 					&& (s_extension[Extension::ARB_direct_state_access].m_supported
-						|| 45 <= getGLVersion(m_version, "") )
+						|| 45 <= glVer)
 					&& NULL != glBindTextureUnit
 					&& NULL != glNamedBufferData
 					&& NULL != glNamedBufferSubData
@@ -3372,7 +3374,8 @@ namespace bgfx { namespace gl
 
 				m_persistentRingSupport = true
 					&& (s_extension[Extension::ARB_buffer_storage].m_supported
-						|| s_extension[Extension::EXT_buffer_storage].m_supported)
+						|| s_extension[Extension::EXT_buffer_storage].m_supported
+						|| 44 <= glVer)
 					&& NULL != m_bufferStorageProc
 					&& NULL != glMapBufferRange
 					&& NULL != glUnmapBuffer

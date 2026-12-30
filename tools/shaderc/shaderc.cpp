@@ -2598,6 +2598,19 @@ namespace bgfx
 									);
 							}
 
+							const bool usesRefletFbFetch = true
+								&& 0 != esslVersion
+								&& _options.shaderType == 'f'
+								&& !bx::findIdentifierMatch(input, "bgfx_LastFragColor").isEmpty()
+								;
+
+							if (usesRefletFbFetch)
+							{
+								code.addPrintf(
+									  "// @reflet-gl-fbfetch\n"
+									  "#define bgfx_LastFragColor bgfx_FragColor\n"
+									);
+							}
 							if (!typedFragData
 							&&  !bx::findIdentifierMatch(input, "gl_FragColor").isEmpty() )
 							{
